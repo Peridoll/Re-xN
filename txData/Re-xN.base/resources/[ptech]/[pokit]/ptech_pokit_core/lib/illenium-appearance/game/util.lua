@@ -386,6 +386,7 @@ local function setPlayerAppearance(appearance)
     if appearance then
         setPlayerModel(appearance.model)
         setPedAppearance(cache.ped, appearance)
+        TriggerEvent("ptech_pokit_clothing:appearanceUpdated")
     end
 end
 
