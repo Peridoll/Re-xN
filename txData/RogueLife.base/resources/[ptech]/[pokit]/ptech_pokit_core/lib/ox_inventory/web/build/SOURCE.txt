@@ -1,0 +1,9 @@
+Ox Inventory UI (GPL-3.0-or-later)
+
+Corresponding upstream source and build scripts for v2.48.1:
+https://github.com/overextended/ox_inventory/tree/v2.48.1/web
+
+PoKit modified the v2.48.1 UI to add grid placement and module events.
+The modifications and build instructions are in lib/ox_inventory/web/apply-pokit-ui.cjs
+in the PoKit Core source, alongside build/assets/pockit-modules.js.
+https://github.com/Peridoll/RogueLife/tree/feature/pokit/txData/RogueLife.base/resources/%5Bptech%5D/%5Bpokit%5D/ptech_pokit_core
