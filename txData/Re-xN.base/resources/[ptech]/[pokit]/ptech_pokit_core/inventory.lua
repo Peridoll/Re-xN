@@ -224,9 +224,9 @@ local function initializeInventory()
   local definitionsSource = assert(LoadResourceFile(resource, 'item_definitions.lua'), 'Missing Pokit definition loader')
   local definitions = assert(load(definitionsSource, '@@' .. resource .. '/item_definitions.lua', 't', _ENV))()
   if not isServer then bootstrap = bootstrap or GlobalState[bootstrapKey] end
-  local snapshot, clientSnapshot = definitions.load(isServer,
-    isServer and loadData('data.items') or {}, isServer and loadData('data.weapons') or {},
-    bootstrap and bootstrap.definitions)
+  local baseItems = isServer and loadData('data.items') or {}
+  local baseWeapons = isServer and loadData('data.weapons') or {}
+  local snapshot, clientSnapshot = definitions.load(isServer, baseItems, baseWeapons, bootstrap and bootstrap.definitions)
   externalItems = snapshot.items
   environment.ExternalInventoryItems = externalItems
 
@@ -271,9 +271,47 @@ local function initializeInventory()
   run(initPath, assert(LoadResourceFile(resource, initPath), 'Missing ox_inventory engine'))
   inventoryBooted = true
   if isServer then
-    GlobalState[bootstrapKey] = { providers = selected, definitions = clientSnapshot }
-  elseif inventoryUiReady then
-    markInventoryUiReady()
+    local function publishDefinitions()
+      GlobalState[bootstrapKey] = { providers = selected, definitions = clientSnapshot }
+    end
+
+    publishDefinitions()
+
+    RegisterCommand('pokit_reload_items', function()
+      if not environment.shared.ready then
+        print('[Pokit] インベントリの初期化が完了してから実行してください。')
+        return
+      end
+
+      local definitionsOnDisk = definitions.collect(baseItems, baseWeapons).items
+      local added = environment.AddExternalInventoryItems(definitionsOnDisk)
+      local count = 0
+      for name in pairs(added) do
+        local item = definitionsOnDisk[name]
+        externalItems[name] = item
+        clientSnapshot.items[name] = definitions.clientItem(item)
+        count = count + 1
+      end
+      if count > 0 then publishDefinitions() end
+      print(('[Pokit] アイテム定義を %d 件追加しました。'):format(count))
+    end, true)
+  else
+    if inventoryUiReady then markInventoryUiReady() end
+
+    local function applyDefinitions(bootstrapState)
+      if not bootstrapState or not bootstrapState.definitions then return end
+      local items = bootstrapState.definitions.items
+      local added = environment.AddExternalInventoryItems(items)
+      for name in pairs(added) do
+        externalItems[name] = items[name]
+      end
+      if next(added) then environment.RefreshExternalInventoryItems(added) end
+    end
+
+    AddStateBagChangeHandler(bootstrapKey, 'global', function(_, _, value)
+      applyDefinitions(value)
+    end)
+    applyDefinitions(GlobalState[bootstrapKey])
   end
 end
 

@@ -120,17 +120,25 @@ for k, v in pairs(lib.load('data.items') or {}) do
     end
 end
 
-for name, definition in pairs(ExternalInventoryItems or {}) do
-  if not ItemList[name] then
-    local data = table.deepclone(definition)
-    data.name = name
-    local ok, response = pcall(newItem, data, true)
-    if not ok then
-      warn(('Could not create external item "%s": %s'):format(name, response))
+ItemList.cash = ItemList.money
+
+function AddExternalInventoryItems(definitions)
+  local added = {}
+  for name, definition in pairs(definitions) do
+    if not ItemList[name] then
+      local data = table.deepclone(definition)
+      data.name = name
+      local ok, response = pcall(newItem, data, true)
+      if ok then
+        added[name] = data
+      else
+        warn(('Could not create external item "%s": %s'):format(name, response))
+      end
     end
   end
+  return added
 end
 
-ItemList.cash = ItemList.money
+AddExternalInventoryItems(ExternalInventoryItems or {})
 
 return ItemList

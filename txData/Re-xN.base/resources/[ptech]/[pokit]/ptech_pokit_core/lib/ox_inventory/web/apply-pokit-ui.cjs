@@ -38,7 +38,7 @@ const patches = {
     },
     {
       "before": "l(i),e(Ll({leftInventory:r}))}),Sl(`uiLoaded`,{}),eu(`closeInventory`,()=>{t.dis",
-      "after": "l(i),e(Ll({leftInventory:r}))}),window.pokitInventoryReady?.(),eu(`closeInventory`,()=>{t.dis"
+      "after": "l(i),e(Ll({leftInventory:r}))}),window.pokitInventoryReady?.(),eu(`pockitInventory:addItemDefinitions`,e=>Object.assign(hl,e)),eu(`closeInventory`,()=>{t.dis"
     }
   ]
 };

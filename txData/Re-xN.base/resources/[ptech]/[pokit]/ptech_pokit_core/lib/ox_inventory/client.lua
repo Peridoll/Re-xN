@@ -359,6 +359,51 @@ local Animations = lib.load('data.animations')
 local Items = require 'modules.items.client'
 local usingItem = false
 
+local function inventoryItemData(item, count)
+  local buttons = item.buttons and {} or nil
+  if buttons then
+    for i = 1, #item.buttons do
+      local button = item.buttons[i]
+      buttons[i] = { label = button.label, group = button.group }
+    end
+  end
+
+  local description = item.description
+  if StorageWeaponRules and item.storage then
+    local details = ('収納サイズ %d×%dマス・最大%d個／スタック'):format(item.storage.width, item.storage.height,
+      StorageWeaponRules.stackLimit(item))
+    description = description and (description .. '\n\n' .. details) or details
+  end
+
+  return {
+    label = item.label,
+    stack = item.stack,
+    close = item.close,
+    count = count,
+    description = description,
+    buttons = buttons,
+    ammoName = item.ammoname,
+    image = item.client?.image,
+  }
+end
+
+function RefreshExternalInventoryItems(added)
+  local inventory = PlayerData and PlayerData.inventory
+  if inventory then
+    for _, slot in pairs(inventory) do
+      local item = added[slot.name]
+      if item then item.count = item.count + slot.count end
+    end
+  end
+
+  if not client.uiLoaded then return end
+  local items = {}
+  for name, item in pairs(added) do
+    items[name] = inventoryItemData(item, item.count)
+  end
+  SendNUIMessage({ action = 'pockitInventory:addItemDefinitions', data = items })
+end
+
 ---@param data { name: string, label: string, count: number, slot: number, metadata: table<string, any>, weight: number }
 lib.callback.register('ox_inventory:usingItem', function(data, noAnim)
 	local item = Items[data.name]
@@ -1277,42 +1322,11 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 
 	if setStateBagHandler then setStateBagHandler(('player:%s'):format(cache.serverId)) end
 
-	local ItemData = table.create(0, #Items)
-
-	for _, v in pairs(Items --[[@as table<string, OxClientItem>]]) do
-		local buttons = v.buttons and {} or nil
-
-		if buttons then
-			for i = 1, #v.buttons do
-				buttons[i] = {label = v.buttons[i].label, group = v.buttons[i].group}
-			end
-		end
-
-    local description = v.description
-    if v.storage then
-      local details = ('収納サイズ %d×%dマス・最大%d個／スタック'):format(v.storage.width, v.storage.height,
-        StorageWeaponRules.stackLimit(v))
-      description = description and (description .. '\n\n' .. details) or details
-    end
-
-		ItemData[v.name] = {
-			label = v.label,
-			stack = v.stack,
-			close = v.close,
-			count = 0,
-			description = description,
-			buttons = buttons,
-			ammoName = v.ammoname,
-			image = v.client?.image
-		}
-	end
-
 	for _, data in pairs(inventory) do
 		local item = Items[data.name]
 
 		if item then
 			item.count += data.count
-			ItemData[data.name].count += data.count
 			local add = item.client?.add
 
 			if add then
@@ -1397,6 +1411,15 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 	end
 
 	while not client.uiLoaded do Wait(50) end
+
+  local ItemData = {}
+  for _, item in pairs(Items) do
+    ItemData[item.name] = inventoryItemData(item, 0)
+  end
+  for _, slot in pairs(PlayerData.inventory) do
+    local data = ItemData[slot.name]
+    if data then data.count = data.count + slot.count end
+  end
 
 	SendNUIMessage({
 		action = 'init',
