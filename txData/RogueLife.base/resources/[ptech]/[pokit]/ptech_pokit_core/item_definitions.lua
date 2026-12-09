@@ -87,7 +87,7 @@ local function mergeWeapons(result, data, location)
   end
 end
 
-local function collect(baseItems, baseWeapons)
+function Definitions.collect(baseItems, baseWeapons)
   local result = { items = {}, weaponStorage = { weapons = {} } }
   local owners = { cash = 'ox_inventory' }
   for name in pairs(baseItems) do owners[name:lower()] = 'ox_inventory' end
@@ -126,6 +126,13 @@ local function collect(baseItems, baseWeapons)
   return result
 end
 
+function Definitions.clientItem(item)
+  if not item.consume and item.server and item.server.export then item.consume = 1 end
+  local clientItem = copyData(item, {})
+  clientItem.server = nil
+  return clientItem
+end
+
 function Definitions.load(isServer, baseItems, baseWeapons, clientSnapshot)
   if not isServer then
     local snapshot = clientSnapshot or lib.callback.await(callbackName, false)
@@ -133,15 +140,10 @@ function Definitions.load(isServer, baseItems, baseWeapons, clientSnapshot)
       'Could not receive Pokit item definitions')
   end
 
-  local snapshot = collect(baseItems, baseWeapons)
-  clientSnapshot = copyData(snapshot, {})
-  for name, item in pairs(clientSnapshot.items) do
-    local server = item.server
-    if not item.consume and server and server.export then
-      item.consume = 1
-      snapshot.items[name].consume = 1
-    end
-    item.server = nil
+  local snapshot = Definitions.collect(baseItems, baseWeapons)
+  clientSnapshot = { items = {}, weaponStorage = copyData(snapshot.weaponStorage, {}) }
+  for name, item in pairs(snapshot.items) do
+    clientSnapshot.items[name] = Definitions.clientItem(item)
   end
   lib.callback.register(callbackName, function() return clientSnapshot end)
   return snapshot, clientSnapshot
