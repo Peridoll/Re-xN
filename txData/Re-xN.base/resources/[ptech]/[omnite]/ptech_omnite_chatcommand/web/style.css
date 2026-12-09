@@ -1,0 +1,75 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, "Yu Gothic UI", sans-serif;
+  color: #eff2f7;
+  font-size: 14px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  min-height: 100vh;
+  padding: clamp(1rem, 12vh, 9rem) 1rem 1rem;
+}
+
+main {
+  width: min(38rem, 100%);
+  max-height: 85vh;
+  overflow: auto;
+  border: 1px solid #404b5e;
+  border-radius: 12px;
+  background: #161c27;
+  box-shadow: 0 15px 45px #070b12a8;
+}
+
+header, nav, .entry, .item-arguments, footer { display: flex; align-items: center; gap: 0.5rem; }
+header {
+  justify-content: space-between;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid #303b4e;
+}
+
+form { padding: 1rem; }
+label { display: block; margin-bottom: 0.35rem; color: #c3cede; }
+input, button, output {
+  min-width: 0;
+  border: 1px solid #404b5e;
+  border-radius: 6px;
+  background: #101620;
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+}
+input, output { width: 100%; }
+button { cursor: pointer; white-space: nowrap; }
+button:hover, button[aria-pressed="true"] { background: #263449; }
+input:focus-visible, button:focus-visible { outline: 2px solid #8bb8ff; outline-offset: 2px; }
+button:disabled { cursor: default; opacity: 0.45; }
+button[type="submit"]:enabled { background: #9ac2ff; border-color: #9ac2ff; color: #111a28; font-weight: 600; }
+
+.results { list-style: none; margin: 0.6rem 0 0; padding: 0; max-height: min(33vh, 18rem); overflow: auto; }
+.results button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.results button.active, .results button:hover { background: #263449; }
+.results button > span { overflow: hidden; text-overflow: ellipsis; }
+.results button > span + span { color: #aebbd0; font-family: ui-monospace, monospace; }
+.status, footer { color: #aebbd0; }
+.status { margin: 0.6rem 0 0; }
+.status:empty { display: none; }
+footer { flex-wrap: wrap; margin-top: 0.7rem; font-size: 0.85rem; }
+footer kbd { color: #e2eaff; }
+.item-arguments { align-items: end; margin: 1rem 0 0.6rem; }
+.item-arguments > div { flex: 1; min-width: 0; }
+.item-arguments > div:last-child { flex: 0 1 7rem; }
+.give-entry output { overflow-wrap: anywhere; font-family: ui-monospace, monospace; }

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChatCommand</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="palette" aria-label="ChatCommand" hidden>
+    <header>
+      <nav aria-label="検索モード">
+        <button id="commands-mode" type="button" aria-pressed="true">コマンド</button>
+        <button id="items-mode" type="button" aria-pressed="false" hidden>アイテム付与</button>
+      </nav>
+      <button id="close" type="button" aria-label="閉じる">Esc</button>
+    </header>
+
+    <form id="command-form">
+      <label for="command">コマンド名・引数</label>
+      <div class="entry">
+        <input id="command" placeholder="/help" maxlength="512" autocomplete="off" spellcheck="false">
+        <button type="submit">実行</button>
+      </div>
+      <ul id="commands" class="results" aria-label="コマンド候補"></ul>
+      <p id="command-status" class="status" aria-live="polite"></p>
+      <footer><kbd>↑</kbd><kbd>↓</kbd> 選択 <kbd>Tab</kbd> 補完 <kbd>Enter</kbd> 実行</footer>
+    </form>
+
+    <form id="give-form" hidden>
+      <label for="item-query">アイテム名・ID</label>
+      <input id="item-query" placeholder="水 / water" maxlength="100" autocomplete="off" spellcheck="false">
+      <ul id="items" class="results" aria-label="アイテム候補"></ul>
+      <p id="item-status" class="status" aria-live="polite"></p>
+      <button id="reload-items" type="button" hidden>再読み込み</button>
+      <div class="item-arguments">
+        <div><label for="target">サーバーID（自分は me）</label><input id="target" value="me" required pattern="me|[0-9]+" maxlength="10" autocomplete="off"></div>
+        <div><label for="count">個数</label><input id="count" value="1" type="number" required min="1" max="2147483647" step="1"></div>
+      </div>
+      <div class="entry give-entry">
+        <output id="give-preview">アイテムを選択</output>
+        <button id="give-button" type="submit" disabled>付与する</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
