@@ -1084,7 +1084,7 @@ function Inventory.SetMetadata(inv, slotId, metadata)
     local imageurl = slot.metadata.imageurl
     local current = slot.metadata
     metadata = type(metadata) == 'table' and table.clone(metadata) or { type = metadata or nil }
-    if StorageEquipment then
+    if Inventory.IsEquipped then
       metadata.pockitEquipment = Inventory.IsEquipped(inv, slot) and current.pockitEquipment or nil
     end
     slot.metadata = metadata
@@ -2974,7 +2974,11 @@ end
 
 exports('InspectInventory', Inventory.InspectInventory)
 
-if StorageEquipment then StorageEquipment(Inventory, Items, GetLocks) end
+if StorageEquipment then
+  StorageEquipment(Inventory, Items, GetLocks)
+elseif ExternalInventoryItems and ExternalInventoryItems.pokit_clothing then
+  require('modules.clothing.server')(Inventory, GetLocks)
+end
 
 -- Swap the bundle and its pieces as one operation, including the grid fit check.
 exports('ReplaceClothingItems', function(source, inputs, outputs)
