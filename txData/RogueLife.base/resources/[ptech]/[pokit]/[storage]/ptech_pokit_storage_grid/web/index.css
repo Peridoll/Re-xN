@@ -1,0 +1,36 @@
+.inventory-grid-container.pokit-grid-container {
+  --pokit-cell-w: 5.1vh;
+  --pokit-cell-h: 5.21vh;
+  gap: 1px;
+  align-content: start;
+  grid-auto-rows: var(--pokit-cell-h);
+}
+
+.pokit-grid-container .pokit-grid-space,
+.pokit-grid-container .pokit-grid-empty {
+  border: 1px solid #ffffff19;
+  background-color: #11151b66;
+  border-radius: 2px;
+}
+
+.pokit-grid-container .pokit-grid-item {
+  min-width: 0;
+  min-height: 0;
+  background-color: #293541de;
+  background-size: min(72%, 7vh) auto;
+  border: 1px solid #8fa3b05c;
+  border-radius: 2px;
+}
+
+.pokit-grid-container .pokit-grid-item::before {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(to right, transparent 0 var(--pokit-cell-w), #d5e2ed19 var(--pokit-cell-w) calc(var(--pokit-cell-w) + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0 var(--pokit-cell-h), #d5e2ed19 var(--pokit-cell-h) calc(var(--pokit-cell-h) + 1px));
+  content: "";
+  pointer-events: none;
+}
+
+.pokit-grid-narrow .item-slot-info-wrapper p:first-child { display: none; }
+.pokit-grid-narrow .inventory-slot-label-text { font-size: 0.65rem; }
