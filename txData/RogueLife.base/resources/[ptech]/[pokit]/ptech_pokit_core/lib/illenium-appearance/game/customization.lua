@@ -538,6 +538,7 @@ function client.startPlayerCustomization(cb, conf)
     repeat Wait(0) until IsScreenFadedIn() and not IsPlayerTeleportActive() and not IsPlayerSwitchInProgress()
 
     if config or not PokitAppearance.isUiAvailable() then return end
+    TriggerEvent("ptech_pokit_clothing:customizationStart")
 
     playerAppearance = client.getPedAppearance(cache.ped)
     playerCoords = GetEntityCoords(cache.ped, true)
@@ -593,6 +594,7 @@ function client.exitPlayerCustomization(appearance)
     currentCamera = nil
     reverseCamera = nil
     isCameraInterpolating = nil
+    TriggerEvent("ptech_pokit_clothing:customizationEnd")
 
 end
 
