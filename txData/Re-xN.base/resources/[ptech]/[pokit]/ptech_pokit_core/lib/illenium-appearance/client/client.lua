@@ -662,6 +662,7 @@ RegisterNetEvent("illenium-appearance:client:changeOutfit", function(data)
         appearanceDB = client.getPedAppearance(cache.ped)
     end
     if appearanceDB then
+        TriggerEvent("ptech_pokit_clothing:appearanceChanging")
         client.setPedComponents(cache.ped, data.components)
         client.setPedProps(cache.ped, data.props)
         client.setPedHair(cache.ped, appearanceDB.hair, appearanceDB.tattoos)
@@ -676,6 +677,7 @@ RegisterNetEvent("illenium-appearance:client:changeOutfit", function(data)
             TriggerServerEvent("illenium-appearance:server:saveAppearance", appearance)
         end
         Framework.CachePed()
+        TriggerEvent("ptech_pokit_clothing:appearanceUpdated")
     end
 end)
 
