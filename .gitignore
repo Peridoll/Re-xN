@@ -1,0 +1,13 @@
+/*
+!/.gitignore
+!/txData/
+/txData/*
+!/txData/RogueLife.base/
+/txData/RogueLife.base/*
+!/txData/RogueLife.base/resources/
+!/txData/RogueLife.base/server.cfg
+!/txData/RogueLife.base/ox.cfg
+!/txData/RogueLife.base/permissions.cfg
+!/txData/RogueLife.base/voice.cfg
+!/txData/RogueLife.base/misc.cfg
+!/txData/RogueLife.base/myLogo.png
