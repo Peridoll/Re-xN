@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resource Manager</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="graph.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="manager" hidden>
+    <header>
+      <div class="brand" data-icon="map"></div><h1>Resource Manager</h1>
+      <div id="counts"></div>
+      <div class="grow"></div>
+      <button id="refresh" data-icon="refresh">更新</button>
+      <button id="close" data-icon="close" aria-label="閉じる"></button>
+    </header>
+    <nav>
+      <div class="switch">
+        <button id="all" class="active" data-icon="map">全体</button>
+        <button id="focus" data-icon="focus">個別</button>
+      </div>
+      <label class="search" data-icon="search"><input id="search" type="search" placeholder="名前・作者・説明を検索" aria-label="検索"></label>
+      <button id="filterButton" data-icon="filter">フィルター</button>
+      <select id="mode" aria-label="一致しないカードの扱い">
+        <option value="deps">依存先を含む</option><option value="only">一致のみ</option><option value="fade">強調表示</option>
+      </select>
+      <button id="groupsButton" data-icon="group">グループ</button>
+      <button id="arrange" data-icon="align">再整列</button>
+    </nav>
+    <div id="boot-error" role="alert" hidden></div>
+    <section id="workspace">
+      <div id="canvas">
+        <div id="world"><svg id="edges" xmlns="http://www.w3.org/2000/svg"></svg><div id="cards"></div></div>
+        <div id="empty" hidden>該当するリソースがありません</div>
+        <div id="context" class="float" hidden></div>
+        <div id="zoom" class="float">
+          <button id="minus" aria-label="縮小">−</button><button id="ratio" title="等倍に戻す">100%</button>
+          <button id="plus" aria-label="拡大">＋</button><button id="fit" data-icon="fit" title="すべて収める"></button>
+        </div>
+        <div id="selection" class="float" hidden></div>
+      </div>
+      <aside id="detail" hidden></aside>
+    </section>
+    <footer>
+      <span id="total"></span><span id="status" role="status"></span><div class="grow"></div>
+      <span class="hint">左が依存先 → 右が利用側　 /　Ctrl＋クリックで複数選択</span>
+    </footer>
+    <section id="filters" class="popup" hidden>
+      <div class="line"><h2>フィルター</h2><button id="reset">すべて解除</button></div>
+      <div id="filterFields"></div>
+    </section>
+    <section id="groups" class="popup" hidden></section>
+    <section id="quick" class="popup" hidden></section>
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2 id="confirmTitle">操作の確認</h2>
+        <p id="confirm-message"></p>
+        <div class="actions"><button value="cancel" autofocus>いいえ</button><button value="confirm" class="primary">はい</button></div>
+      </form>
+    </dialog>
+    <dialog id="editGroup">
+      <form id="groupForm">
+        <h2>グループ設定</h2>
+        <label>グループ名<input id="groupTitle" required maxlength="48"></label>
+        <label>表示色<input id="groupColor" type="color"></label>
+        <div id="members"></div>
+        <div class="actions"><button type="button" id="groupCancel">キャンセル</button><button class="primary">保存</button></div>
+      </form>
+    </dialog>
+    <dialog id="settings">
+      <h2 id="settings-title"></h2>
+      <p id="config-info"></p>
+      <form id="config-form">
+        <div id="fields"></div>
+        <div class="actions">
+          <button id="config-close" type="button">閉じる</button>
+          <button id="config-reload" type="button">再読み込み</button>
+          <button id="config-save" class="primary" type="submit">設定を保存</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>
