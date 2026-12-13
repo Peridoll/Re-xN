@@ -81,16 +81,20 @@ RegisterNetEvent(event .. 'requestChatArguments', function(requestId)
   local player = source
   if not acceptRequest(player, 'chatArguments', requestId) then return end
   if not canGiveItems(player) then
-    TriggerClientEvent(event .. 'chatArguments', player, requestId, false)
+    TriggerClientEvent(event .. 'chatTargets', player, requestId, false)
     return
   end
 
-  local players = GetPlayers()
-  table.sort(players, function(left, right) return tonumber(left) < tonumber(right) end)
-  table.insert(players, 1, 'me')
+  local targets = {}
+  for _, id in ipairs(GetPlayers()) do
+    if tonumber(id) ~= player then targets[#targets + 1] = tostring(id) end
+  end
+  table.sort(targets, function(left, right) return tonumber(left) < tonumber(right) end)
+  table.insert(targets, 1, tostring(player))
 
+  TriggerClientEvent(event .. 'chatTargets', player, requestId, targets)
   local items, inventory = readItems()
-  TriggerLatentClientEvent(event .. 'chatArguments', player, 128000, requestId, players, items or {}, inventory)
+  TriggerLatentClientEvent(event .. 'chatArguments', player, 128000, requestId, items or {}, inventory)
 end)
 
 AddEventHandler('onResourceStop', function(resource)

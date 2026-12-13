@@ -48,6 +48,7 @@
 }
 
 #ptech-chat-item-picker button:hover,
+#ptech-chat-item-picker button[aria-current="true"],
 #ptech-chat-item-picker button:focus-visible { background: #263449; }
 
 #ptech-chat-item-picker img {

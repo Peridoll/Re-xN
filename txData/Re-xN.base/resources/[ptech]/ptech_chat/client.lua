@@ -5,7 +5,6 @@ local session = 0
 local awaitingCommands = false
 local chatRequest = 0
 local lastChatRequestAt
-local publishedGiveItemChoices = false
 local shortcutStorage = 'chat:open:v1'
 local shortcutAvailable = type(IsRawKeyDown) == 'function'
 local shortcutCodes = {}
@@ -74,14 +73,13 @@ AddEventHandler(event .. 'openStandardChat', function()
   TriggerServerEvent(event .. 'requestChatArguments', chatRequest)
 end)
 
-RegisterNetEvent(event .. 'chatArguments', function(requestId, players, items, inventory)
+RegisterNetEvent(event .. 'chatTargets', function(requestId, players)
   if source ~= 65535 or requestId ~= chatRequest then return end
+  SendNUIMessage({ type = 'ON_PTECH_GIVEITEM_TARGETS', players = players })
+end)
 
-  if not players then
-    if publishedGiveItemChoices then TriggerEvent('chat:removeSuggestion', '/giveitem') end
-    publishedGiveItemChoices = false
-    return
-  end
+RegisterNetEvent(event .. 'chatArguments', function(requestId, items, inventory)
+  if source ~= 65535 or requestId ~= chatRequest then return end
 
   local definitions
   local imagePath
@@ -93,20 +91,13 @@ RegisterNetEvent(event .. 'chatArguments', function(requestId, players, items, i
       or GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images')
   end
 
-  local names = {}
   for _, item in ipairs(items) do
-    names[#names + 1] = item.name
     local definition = definitions and definitions[item.name]
     local image = definition and definition.client and definition.client.image
     item.image = type(image) == 'string' and image or (imagePath and imagePath .. '/' .. item.name .. '.png')
   end
 
-  publishedGiveItemChoices = true
-  TriggerEvent('chat:addSuggestions', { {
-    name = '/giveitem',
-    ptechArguments = { players, names, { '1' } },
-    ptechItems = items
-  } })
+  SendNUIMessage({ type = 'ON_PTECH_GIVEITEM_ITEMS', items = items })
 end)
 
 if shortcutAvailable then

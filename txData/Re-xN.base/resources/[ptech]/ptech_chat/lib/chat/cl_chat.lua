@@ -4,10 +4,7 @@ local chatInputActive = false
 local chatInputActivating = false
 local chatLoaded = false
 local pickerVisible = false
-local pickerAltHeld = false
-local cursorVisible = false
 local currentResourceName = GetCurrentResourceName()
-local hasRawKeys = type(IsRawKeyDown) == 'function'
 
 RegisterNetEvent('chatMessage')
 RegisterNetEvent('chat:addTemplate')
@@ -139,8 +136,6 @@ RegisterNuiCallback('chatResult', function(data, cb)
   chatInputActive = false
   chatInputActivating = false
   pickerVisible = false
-  pickerAltHeld = false
-  cursorVisible = false
   SetNuiFocus(false, false)
 
   if not data.canceled then
@@ -157,8 +152,12 @@ RegisterNuiCallback('chatResult', function(data, cb)
 end)
 
 RegisterNuiCallback('ptechItemPicker', function(data, cb)
+  local wasVisible = pickerVisible
   pickerVisible = chatInputActive and type(data) == 'table' and data.visible == true
-  pickerAltHeld = pickerVisible and data.altHeld == true
+  if pickerVisible ~= wasVisible and chatInputActive and not chatInputActivating then
+    SetNuiFocus(true, pickerVisible)
+  end
+  if pickerVisible and not wasVisible then TriggerEvent(currentResourceName .. ':openStandardChat') end
   cb({ ok = true })
 end)
 
@@ -303,18 +302,9 @@ Citizen.CreateThread(function()
 
     if chatInputActivating then
       if not IsControlPressed(0, input) then
-        SetNuiFocus(true, false)
+        SetNuiFocus(true, pickerVisible)
 
         chatInputActivating = false
-      end
-    end
-
-    if chatInputActive and not chatInputActivating then
-      local showCursor = pickerVisible and (pickerAltHeld or (hasRawKeys
-        and (IsRawKeyDown(0x12) or IsRawKeyDown(0xA4) or IsRawKeyDown(0xA5))))
-      if showCursor ~= cursorVisible then
-        cursorVisible = showCursor
-        SetNuiFocus(true, cursorVisible)
       end
     end
 
