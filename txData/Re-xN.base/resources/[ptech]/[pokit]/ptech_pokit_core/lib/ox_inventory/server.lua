@@ -20,6 +20,56 @@ if PockitMagazines then
     require('pockit.magazines.server')(Inventory, Items, require 'modules.locks')
 end
 
+if StorageWeaponRules then
+  local gridConfig = require 'pockit.grid.config'
+
+  local function playerLayoutKey(inv)
+    if not inv or not inv.player or type(inv.owner) ~= 'string' or inv.owner == '' then return end
+    return 'pokit:grid:player:v1:' .. inv.owner
+  end
+
+  lib.callback.register('pockit:grid:loadPlayerLayout', function(source)
+    local inv = Inventory(source)
+    local key = playerLayoutKey(inv)
+    if not key then return false end
+    local stored = GetResourceKvpString(key)
+    local ok, positions = pcall(json.decode, stored or '[]')
+    return { owner = inv.owner, positions = ok and type(positions) == 'table' and positions or {} }
+  end)
+
+  lib.callback.register('pockit:grid:savePlayerLayout', function(source, snapshot)
+    local inv = Inventory(source)
+    local key = playerLayoutKey(inv)
+    if not key or type(snapshot) ~= 'table' or snapshot.owner ~= inv.owner or type(snapshot.positions) ~= 'table' then return false end
+
+    local function gridCoordinate(value, max)
+      return type(value) == 'number' and value >= 1 and value <= max and value % 1 == 0
+    end
+
+    local seen, saved = {}, {}
+    local maxColumns = math.max(gridConfig.columns, gridConfig.defaults.width)
+    local maxRows = inv.slots * gridConfig.defaults.height
+    for index, position in ipairs(snapshot.positions) do
+      if index > inv.slots or type(position) ~= 'table' or not gridCoordinate(position.slot, inv.slots)
+          or not gridCoordinate(position.x, maxColumns) or not gridCoordinate(position.y, maxRows) then return false end
+      local slot = position.slot
+      local item = inv.items[slot]
+      if not item or seen[slot] or position.name ~= item.name then return false end
+      seen[slot] = true
+      saved[index] = { slot = slot, name = item.name, x = position.x, y = position.y }
+    end
+
+    -- An optimistic or stale UI layout must not replace the last confirmed layout.
+    for slot in pairs(inv.items) do
+      if not Inventory.WalletSlots[slot] and not seen[slot] then return false end
+    end
+
+    local encoded = json.encode(saved)
+    if GetResourceKvpString(key) ~= encoded then SetResourceKvp(key, encoded) end
+    return true
+  end)
+end
+
 ---@param player table
 ---@param data table?
 --- player requires source, identifier, and name
@@ -138,16 +188,20 @@ end
 ---@param data? string | number | table | vector3
 ---@param ignoreSecurityChecks boolean?
 ---@return table | false | nil, table | false | nil, string?
-local function openInventory(source, invType, data, ignoreSecurityChecks)
+local function openInventory(source, invType, data, ignoreSecurityChecks, switching)
     if Inventory.Lock then return false end
 
     local left = Inventory(source)
-    local right, closestCoords
+    local right, closestCoords, containerSlot
 
     if not left then return end
 
-    left:closeInventory(true)
-    Inventory.CloseAll(left, source)
+    if switching then
+        if left.open ~= switching.from then return false end
+    else
+        left:closeInventory(true)
+        Inventory.CloseAll(left, source)
+    end
 
     if invType == 'player' and data == source then
         data = nil
@@ -243,7 +297,8 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
             if metadata and type(metadata.container) == 'string' and type(metadata.size) == 'table' then
                 right = Inventory.GetContainerFromSlot(left, data)
             end
-            left.containerSlot = right and right.type == 'container' and data or nil
+            containerSlot = right and right.type == 'container' and data or nil
+            if not switching then left.containerSlot = containerSlot end
         elseif invType ~= 'glovebox' and invType ~= 'trunk' then
             right = Inventory(data)
         end
@@ -270,11 +325,11 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
             inventoryType = right.type,
         }
 
-        if invType == 'container' then hookPayload.slot = left.containerSlot end
+        if invType == 'container' then hookPayload.slot = containerSlot end
 
         if isDataTable and data.netid then hookPayload.netId = data.netid end
 
-        if left == right then return end
+        if left == right or (switching and right.id ~= switching.to) then return end
 
         if right.player then
             if right.open then return end
@@ -291,6 +346,14 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
         local hooks <close> = TriggerEventHooks('openInventory', hookPayload)
 
         if not hooks.success then return end
+    end
+
+    if switching then
+        -- Keep the current inventory open until the destination passes the same checks.
+        if left.open ~= switching.from or (right and right.id or false) ~= switching.to then return false end
+        left:closeInventory(true)
+        Inventory.CloseAll(left, source)
+        left.containerSlot = containerSlot
     end
 
     left:openInventory(right)
@@ -335,6 +398,24 @@ lib.callback.register('ox_inventory:openInventory', function(source, invType, da
     end
 
     return openInventory(source, invType, data)
+end)
+
+local windowTypes = {
+    stash = true, container = true, drop = true, trunk = true,
+    glovebox = true, dumpster = true, policeevidence = true,
+}
+
+lib.callback.register('pockitStorageWindow:select', function(source, request)
+    if not StorageWindowEnabled or type(request) ~= 'table' then return false end
+    local fromType, toType = type(request.from), type(request.to)
+    if fromType ~= 'string' and fromType ~= 'number' then return false end
+    if request.to == false then
+        if request.inv ~= nil or request.data ~= nil then return false end
+    elseif (toType ~= 'string' and toType ~= 'number') or not windowTypes[request.inv] or request.data == nil then
+        return false
+    end
+
+    return openInventory(source, request.inv, request.data, false, request)
 end)
 
 ---@param netId number

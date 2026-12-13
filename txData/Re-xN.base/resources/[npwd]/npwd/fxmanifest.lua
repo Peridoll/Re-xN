@@ -6,6 +6,7 @@ version("3.15.1-beta.2")
 client_scripts({
 	"dist/game/client/client.js",
 	"dist/game/client/*.lua",
+	"ptech/call_volume.lua",
 })
 
 server_script({
@@ -20,6 +21,7 @@ files({
 	"config.json",
 	"dist/html/index.html",
 	"dist/html/**/*",
+	"ptech/call_volume.js",
 })
 
 dependency({

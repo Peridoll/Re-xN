@@ -2,6 +2,30 @@
   window.pokitInventoryFetch = window.fetch.bind(window);
   const resourceName = window.GetParentResourceName?.();
   let reportingReady = false;
+  let inventoryOpen = false;
+  let quickMoveHeld = false;
+  let quickMoveReport = Promise.resolve();
+
+  function setQuickMoveHeld(held) {
+    if (!resourceName || quickMoveHeld === held) return;
+    quickMoveHeld = held;
+    // Deliver press and release in order, even if the game takes a frame to acknowledge them.
+    quickMoveReport = quickMoveReport.then(() => window.pokitInventoryFetch(`https://${resourceName}/pockitQuickMoveHeld`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ held }),
+    })).catch(() => {});
+  }
+
+  function updateQuickMoveHeld(event) {
+    if (inventoryOpen) setQuickMoveHeld(event.ctrlKey);
+  }
+
+  window.addEventListener("keydown", updateQuickMoveHeld, true);
+  window.addEventListener("keyup", updateQuickMoveHeld, true);
+  window.addEventListener("pointermove", updateQuickMoveHeld, true);
+  window.addEventListener("pointerdown", updateQuickMoveHeld, true);
+  window.addEventListener("blur", () => setQuickMoveHeld(false));
 
   window.pokitInventoryReady = () => {
     if (!resourceName || reportingReady) return;
@@ -26,6 +50,11 @@
 
   const loaded = new Set();
   window.addEventListener("message", ({ data }) => {
+    if (data?.action === "setupInventory") inventoryOpen = true;
+    if (data?.action === "closeInventory") {
+      inventoryOpen = false;
+      setQuickMoveHeld(false);
+    }
     if (data?.action !== "pockitStorage:modules") return;
     for (const [name, resource] of Object.entries(data.data || {})) {
       if (!["grid", "equipment", "window"].includes(name) || resource !== `ptech_pokit_storage_${name}` || loaded.has(resource)) continue;

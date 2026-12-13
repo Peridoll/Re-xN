@@ -29,7 +29,7 @@ RegisterNetEvent('mm_radio:client:use', function(slot)
         radioId = radioId,
         onRadio = Radio.onRadio,
         channel = Radio.RadioChannel,
-        volume = Radio.Volume,
+        volume = exports['pma-voice']:getRadioVolume(),
         favourite = Radio.favourite,
         recomended = Radio.recomended,
         userData = userdata,

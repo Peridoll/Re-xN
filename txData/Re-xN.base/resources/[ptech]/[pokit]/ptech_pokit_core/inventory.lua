@@ -123,9 +123,9 @@ end
 -- A provider folder includes provider.lua (return true) as its activation marker.
 local providerNames = { 'shops', 'crafting', 'inventory', 'weapon' }
 local storageResources = {
-  grid = gridResource,
-  equipment = equipmentResource,
-  window = windowResource,
+  { 'grid', gridResource },
+  { 'window', windowResource },
+  { 'equipment', equipmentResource },
 }
 local providerConvar = 'pokit:inventoryProviderSession'
 local bootstrapKey = 'pokit:inventoryBootstrap'
@@ -171,9 +171,10 @@ local function initializeInventory()
   end
 
   if isServer then
-    for kind, name in pairs(storageResources) do
+    for _, storage in ipairs(storageResources) do
+      local kind, name = table.unpack(storage)
       if publishSelection or selected[kind] == name then
-        local active = startStorage(name)
+        local active = (kind ~= 'equipment' or selected.window == windowResource) and startStorage(name) or false
         if selected[kind] ~= active then storageSelectionChanged = true end
         selected[kind] = active
       end
@@ -254,7 +255,9 @@ local function initializeInventory()
     environment.StorageEquipment = module('modules.equipment.' .. side, equipmentResource, side .. '.lua')
   end
 
-  if not isServer then
+  if isServer then
+    environment.StorageWindowEnabled = selected.window == windowResource
+  else
     environment.StorageUiModules = {
       grid = selected.inventory == gridResource and gridResource or nil,
       equipment = selected.equipment == equipmentResource and equipmentResource or nil,

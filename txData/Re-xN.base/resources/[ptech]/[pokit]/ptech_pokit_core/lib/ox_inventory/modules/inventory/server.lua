@@ -12,11 +12,13 @@ OxInventory.__index = OxInventory
 
 ---Open a player's inventory, optionally with a secondary inventory.
 ---@param inv? inventory
-function OxInventory:openInventory(inv)
+---@param inspecting? boolean
+function OxInventory:openInventory(inv, inspecting)
 	if not self?.player then return end
 
 	inv = inv and inv ~= self and Inventory(inv) or nil --[[@as OxInventory? ]]
 	self.open = inv?.id or self.id
+    self.inspecting = inspecting == true
 
     if inv then
         inv:set('open', true)
@@ -39,6 +41,7 @@ function OxInventory:closeInventory(noEvent)
     end
 
     self.open = false
+    self.inspecting = false
     self.currentShop = nil
     self.containerSlot = nil
 
@@ -400,6 +403,10 @@ end
 
 local Items = require 'modules.items.server'
 
+-- These entries are saved with the player's items and excluded from grid capacity.
+local walletSlots = { [-1] = 'money', [-2] = 'black_money' }
+Inventory.WalletSlots = walletSlots
+
 local function isContainerItem(item, metadata)
   return (item and Items.containers[item.name]) or (type(metadata) == 'table' and metadata.container)
 end
@@ -428,6 +435,7 @@ function Inventory.SetSlot(inv, item, count, metadata, slot, planned)
 	local currentSlot = inv.items[slot]
 	local newCount = currentSlot and currentSlot.count + count or count
   if count > 0 then
+    if walletSlots[slot] then return false, 'cannot_perform' end
     if inv.type == 'container' and isContainerItem(item, metadata) then return false, 'cannot_carry' end
     if StorageGrid and not planned and (not StorageGrid.validSlot(inv, slot) or
         newCount > StorageWeaponRules.stackLimit(item, metadata) or
@@ -1380,7 +1388,7 @@ function Inventory.GetItemSlots(inv, item, metadata, strict)
 	local tablematch = strict and table.matches or table.contains
 
 	for k, v in pairs(inv.items) do
-		emptySlots -= 1
+		if not walletSlots[k] then emptySlots -= 1 end
 		if v.name == item.name then
 			if metadata and v.metadata == nil then
 				v.metadata = {}
@@ -1683,7 +1691,16 @@ exports('CreateDropFromPlayer', function(playerId)
       end
     end
   end
-	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', playerInventory.slots, playerInventory.weight, playerInventory.maxWeight, false, entries)
+  local dropSlots = playerInventory.slots
+  for slot in pairs(walletSlots) do
+    if entries[slot] then
+      dropSlots += 1
+      local entry = table.clone(entries[slot])
+      entry.slot = dropSlots
+      entries[dropSlots], entries[slot] = entry, nil
+    end
+  end
+	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', dropSlots, playerInventory.weight, playerInventory.maxWeight, false, entries)
 
 	if not inventory then return end
 
@@ -1792,6 +1809,13 @@ local GetLocks = require 'modules.locks'
 ---@param source number
 ---@param data SwapSlotData
 lib.callback.register('ox_inventory:swapItems', function(source, data)
+    if type(data) ~= 'table' or type(data.fromSlot) ~= 'number' or type(data.toSlot) ~= 'number' then return false end
+
+    local walletFrom, walletTo = walletSlots[data.fromSlot], walletSlots[data.toSlot]
+    local walletCurrency = walletFrom or walletTo
+    if walletCurrency and (walletFrom and (walletTo or data.fromType ~= 'player') or data.toType ~= 'player' or
+        type(data.count) ~= 'number' or data.count < 1 or data.count % 1 ~= 0) then return false end
+
 	if data.fromType ~= data.toType and data.toType ~= 'player' and data.fromType ~= 'player' then
         Utils.LogExploit(source, 'swapItems', 'Triggered event with invalid data', true)
         return
@@ -1812,6 +1836,13 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 	end
 
     if data.toType == 'inspect' or data.fromType == 'inspect' then return end
+
+    if walletCurrency then
+        local normalInventory = walletFrom and toInventory or fromInventory
+        local slot = walletFrom and data.toSlot or data.fromSlot
+        if playerInventory.inspecting or slot < 1 or slot > normalInventory.slots or slot % 1 ~= 0 or
+            data.fromType == 'shop' or data.fromType == 'crafting' or data.fromType == 'newdrop' then return false end
+    end
 
     local activeSlots <close> = GetLocks({
        	('inventory-%s:slot-%s'):format(fromInventory.id, data.fromSlot),
@@ -1835,9 +1866,20 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 	local fromOtherPlayer = fromInventory.player and fromInventory ~= playerInventory
 	local toOtherPlayer = toInventory.player and toInventory ~= playerInventory
 	local toData = toInventory.items[data.toSlot]
+    local walletSource = walletCurrency and fromInventory.items[data.fromSlot]
+    local walletTarget = walletCurrency and toData
+    local sourceCount = walletSource and walletSource.count
+    local targetCount = walletTarget and walletTarget.count
+    local openedInventory = playerInventory.open
 
 	---@return boolean
 	local function partiesPresent()
+        if walletCurrency then
+            -- A hook can yield while an account payment or an inventory close completes.
+            if playerInventory.open ~= openedInventory or playerInventory.inspecting or
+                fromInventory.items[data.fromSlot] ~= walletSource or toInventory.items[data.toSlot] ~= walletTarget or
+                walletSource.count ~= sourceCount or walletTarget and walletTarget.count ~= targetCount then return false end
+        end
 		return Inventories[playerInventory.id] == playerInventory
 			and Inventories[fromInventory.id] == fromInventory
 			and Inventories[toInventory.id] == toInventory
@@ -1871,6 +1913,17 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
             data.count = fromData.count
         end
 
+    if walletCurrency then
+      if fromData.name ~= walletCurrency or not fromData.stack or
+          toData and (toData.name ~= walletCurrency or not toData.stack or not table.matches(toData.metadata, fromData.metadata)) then
+        return false, 'cannot_perform'
+      end
+      if walletFrom and not toData and StorageGrid and
+          not StorageGrid.fits(playerInventory, Items, { [data.toSlot] = Items(walletCurrency) }) then
+        return false, 'inventory_full'
+      end
+    end
+
     if Inventory.IsEquipped then
       if Inventory.IsEquipped(fromInventory, fromData) and
           (not sameInventory or data.toType == 'newdrop' or not toData and data.count < fromData.count) or
@@ -1891,7 +1944,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 		if fromData then
             if not sameInventory and toInventory.type == 'container' and isContainerItem(Items(fromData.name), fromData.metadata) then return false end
             if not sameInventory and fromInventory.type == 'container' and toData and isContainerItem(Items(toData.name), toData.metadata) then return false end
-            if StorageGrid then
+            if StorageGrid and not walletCurrency then
                 local count = StorageGrid.moveCount(fromInventory, toInventory, data.fromSlot, data.toSlot, data.count, Items)
                 if not count then return false, 'inventory_full' end
                 data.count = count
@@ -2967,7 +3020,7 @@ function Inventory.InspectInventory(playerId, invId)
 	local playerInventory = Inventory(playerId)
 
 	if playerInventory and inventory then
-		playerInventory:openInventory(inventory)
+		playerInventory:openInventory(inventory, true)
 		TriggerClientEvent('ox_inventory:viewInventory', playerId, playerInventory, inventory)
 	end
 end

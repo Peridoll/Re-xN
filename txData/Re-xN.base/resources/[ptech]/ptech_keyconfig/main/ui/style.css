@@ -1,0 +1,21 @@
+/* Keep the NUI iframe canvas transparent, including while the panel is hidden. */
+:root { color-scheme: normal; font-family: "Yu Gothic UI", sans-serif; color: #eef1f5; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+[hidden] { display: none !important; }
+#panel { color-scheme: dark; position: absolute; top: 10vh; left: 15vw; width: 70vw; max-height: 80vh; overflow: auto; padding: 28px; background: #181c23; border: 1px solid #4a5363; border-radius: 14px; box-shadow: 0 16px 60px #0009; }
+header, .toolbar, .actions { display: flex; align-items: center; gap: 12px; }
+header { justify-content: space-between; }
+h1 { margin: 0; font-size: 25px; }
+small, p { color: #b6becb; }
+button, select { font: inherit; color: inherit; border: 1px solid #566173; border-radius: 6px; background: #262e3b; padding: 9px 12px; }
+button { cursor: pointer; }
+button:hover { background: #3c4657; }
+button:disabled { opacity: .5; cursor: default; }
+section { margin-top: 20px; border-top: 1px solid #3c4657; padding-top: 12px; }
+h2 { font-size: 19px; }
+.row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(160px, 1fr); gap: 16px; align-items: center; margin: 10px 0; }
+select { width: 100%; }
+.status { min-height: 1.5em; color: #e3c887; }
+.actions { flex-wrap: wrap; margin-top: 16px; }
+@media (max-width: 720px) { #panel { left: 4vw; width: 92vw; padding: 18px; } .row { grid-template-columns: 1fr; gap: 5px; } }

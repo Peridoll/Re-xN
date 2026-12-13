@@ -27,6 +27,7 @@ function setVolume(volume, volumeType)
 			LocalPlayer.state:set(volumeType, volume, true)
 			volumes[volumeType] = volumeFraction
 			resyncVolume(volumeType, volumeFraction)
+			TriggerEvent('pma-voice:volumeChanged', volumeType, volume)
 		else
 			error(('setVolume got a invalid volume type %s'):format(volumeType))
 		end
@@ -36,6 +37,9 @@ function setVolume(volume, volumeType)
 			LocalPlayer.state:set(volumeType, volume, true)
 		end
 		resyncVolume("all", volumeFraction)
+		for volumeType in pairs(volumes) do
+			TriggerEvent('pma-voice:volumeChanged', volumeType, volume)
+		end
 	end
 end
 
@@ -62,6 +66,9 @@ exports('setMicClickOffVolume', function(vol)
 end)
 exports('getMicClickOffVolume', function()
 	return volumes['click_off'] * 100
+end)
+exports('getMicClicks', function()
+	return micClicks == true
 end)
 
 
@@ -176,11 +183,12 @@ function toggleVoice(plySource, enabled, moduleType)
 	end
 end
 
-local function updateVolumes(voiceTable, override)
+local function updateVolumes(voiceTable, override, updatingCall)
 	for serverId, talking in pairs(voiceTable) do
-		if serverId == playerServerId then goto skip_iter end
-		MumbleSetVolumeOverrideByServerId(serverId, talking and override or -1.0)
-		::skip_iter::
+		if serverId ~= playerServerId and talking and not mutedPlayers[serverId]
+			and (not updatingCall or not radioEnabled or not radioData[serverId]) then
+			MumbleSetVolumeOverrideByServerId(serverId, override)
+		end
 	end
 end
 
@@ -191,9 +199,9 @@ function resyncVolume(volumeType, newVolume)
 		resyncVolume("radio", newVolume)
 		resyncVolume("call", newVolume)
 	elseif volumeType == "radio" then
-		updateVolumes(radioData, newVolume)
+		if radioEnabled then updateVolumes(radioData, newVolume, false) end
 	elseif volumeType == "call" then
-		updateVolumes(callData, newVolume)
+		updateVolumes(callData, newVolume, true)
 	end
 end
 
@@ -275,6 +283,7 @@ function setVoiceProperty(type, value)
 	elseif type == "micClicks" then
 		micClicks = value == true or value == "true"
 		SetResourceKvp('pma-voice_enableMicClicks', tostring(micClicks))
+		TriggerEvent('pma-voice:micClicksChanged', micClicks)
 	end
 end
 

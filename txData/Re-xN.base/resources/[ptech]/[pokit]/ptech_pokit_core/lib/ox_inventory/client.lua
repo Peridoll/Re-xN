@@ -31,6 +31,7 @@ local invBusy = true
 
 ---@type boolean?
 local invOpen = false
+local quickMoveHeld = false
 local IsPedCuffed = IsPedCuffed
 local playerPed = cache.ped
 
@@ -97,6 +98,67 @@ local defaultInventory = {
 }
 
 local currentInventory = defaultInventory
+local usingItem = false
+local swapActive = false
+local storageWindow = StorageUiModules and StorageUiModules.window
+local windowTabs = {}
+local activeWindow
+local nextWindowKey = 0
+local openingWindow = false
+local switchingWindow = false
+local openGuard = {
+  __close = function()
+    openingWindow = false
+    switchingWindow = false
+  end,
+}
+local windowTypes = {
+  stash = true, container = true, drop = true, trunk = true,
+  glovebox = true, dumpster = true, policeevidence = true,
+}
+
+local function windowState()
+  if activeWindow == nil then return false end
+  local tabs = {}
+  for i = 1, #windowTabs do
+    local tab = windowTabs[i]
+    tabs[i] = { key = tab.key, label = tab.label, position = tab.position }
+  end
+  return { tabs = tabs, active = activeWindow }
+end
+
+local function publishWindow()
+  if storageWindow then
+    SendNUIMessage({ action = 'pockitStorageWindow:tabs', data = windowState() })
+  end
+end
+
+local function selectWindow(inv, data, right)
+  if not storageWindow then return end
+  activeWindow = nil
+  if right == defaultInventory then
+    activeWindow = 0
+  elseif right.id ~= nil and windowTypes[inv] then
+    local tab
+    for i = 1, #windowTabs do
+      local entry = windowTabs[i]
+      if entry.id == right.id and entry.inv == inv then
+        tab = entry
+        break
+      end
+    end
+    if not tab then
+      nextWindowKey = nextWindowKey + 1
+      tab = { key = nextWindowKey, id = right.id, inv = inv, position = ('%s:%s'):format(inv, right.id) }
+      windowTabs[#windowTabs + 1] = tab
+      if #windowTabs > 8 then table.remove(windowTabs, 1) end
+    end
+    tab.data = data
+    tab.label = right.label
+    activeWindow = tab.key
+  end
+  publishWindow()
+end
 
 local function closeTrunk()
 	if currentInventory.type == 'trunk' then
@@ -104,10 +166,12 @@ local function closeTrunk()
 		---@todo animation for vans?
 		Utils.PlayAnimAdvanced(0, 'anim@heists@fleeca_bank@scope_out@return_case', 'trevor_action', coords.x, coords.y, coords.z, 0.0, 0.0, GetEntityHeading(playerPed), 2.0, 2.0, 1000, 49, 0.25)
 
+		local entity = currentInventory.entity
+		local door = currentInventory.door
+		if not entity or not door then return end
 		CreateThread(function()
-			local entity = currentInventory.entity
-			local door = currentInventory.door
 			Wait(900)
+			if invOpen and currentInventory.type == 'trunk' and currentInventory.entity == entity then return end
 
 			if type(door) == 'table' then
 				for i = 1, #door do
@@ -127,10 +191,13 @@ local Inventory = require 'modules.inventory.client'
 ---@param inv string?
 ---@param data any?
 ---@return boolean?
-function client.openInventory(inv, data)
+local function openInventory(inv, data, switching)
 	if invOpen == nil then return end
+	local previousInventory = currentInventory
 
-	if invOpen then
+	if switching then
+		if not invOpen then return false end
+	elseif invOpen then
 		if not inv and currentInventory.type == 'newdrop' then
 			return client.closeInventory()
 		end
@@ -248,8 +315,16 @@ function client.openInventory(inv, data)
             end
         end
 
-        left, right, accessError = lib.callback.await('ox_inventory:openInventory', false, inv, data)
+        if switching then
+            left, right, accessError = lib.callback.await('pockitStorageWindow:select', false, {
+                inv = inv, data = data, from = switching.from, to = switching.to,
+            })
+        else
+            left, right, accessError = lib.callback.await('ox_inventory:openInventory', false, inv, data)
+        end
     end
+
+    if switching and (not left or not invOpen or currentInventory ~= previousInventory) then return false end
 
     if accessError then
         return lib.notify({ id = accessError, type = 'error', description = locale(accessError) })
@@ -267,7 +342,7 @@ function client.openInventory(inv, data)
     end
 
 
-    if not cache.vehicle then
+    if not switching and not cache.vehicle then
         if inv == 'player' then
             Utils.PlayAnim(0, 'mp_common', 'givetake1_a', 8.0, 1.0, 2000, 50, 0.0, 0, 0, 0)
         elseif inv ~= 'trunk' then
@@ -285,6 +360,7 @@ function client.openInventory(inv, data)
     if client.screenblur then Utils.blurIn() end
 
     currentInventory = right or defaultInventory
+    if switching and inv == 'glovebox' then currentInventory.entity = data.entity end
     left.items = PlayerData.inventory
     left.groups = PlayerData.groups
 
@@ -296,35 +372,112 @@ function client.openInventory(inv, data)
         }
     })
 
+    selectWindow(inv, data, currentInventory)
+
     if inv and not currentInventory.coords and inv ~= 'container' and inv ~= 'glovebox' then
         currentInventory.coords = GetEntityCoords(playerPed)
     end
 
     if inv == 'trunk' then
-        SetTimeout(200, function()
-            ---@todo animation for vans?
-            Utils.PlayAnim(0, 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 3.0, 3.0, -1, 49, 0.0, 0, 0, 0)
+        local opened = currentInventory
+        local entity = data.entity or NetworkGetEntityFromNetworkId(data.netid)
+        local door = data.door
+        if not door then
+            local vehicleHash = GetEntityModel(entity)
+            local vehicleClass = GetVehicleClass(entity)
+            door = vehicleClass == 12 and { 2, 3 } or Vehicles.Storage[vehicleHash] and 4 or 5
+        end
+        opened.entity = entity
+        opened.door = door
 
-            local entity = data.entity or NetworkGetEntityFromNetworkId(data.netid)
-            currentInventory.entity = entity
-            currentInventory.door = data.door
-
-            if not currentInventory.door then
-                local vehicleHash = GetEntityModel(entity)
-                local vehicleClass = GetVehicleClass(entity)
-                currentInventory.door = vehicleClass == 12 and { 2, 3 } or Vehicles.Storage[vehicleHash] and 4 or 5
+        if switching then
+            if type(door) == 'table' then
+                for i = 1, #door do SetVehicleDoorOpen(entity, door[i], false, false) end
+            else
+                SetVehicleDoorOpen(entity, door, false, false)
             end
+        end
 
-            while currentInventory.entity == entity and invOpen and DoesEntityExist(entity) and Inventory.CanAccessTrunk(entity) do
+        SetTimeout(200, function()
+            if currentInventory ~= opened or not invOpen then return end
+            Utils.PlayAnim(0, 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 3.0, 3.0, -1, 49, 0.0, 0, 0, 0)
+            while currentInventory == opened and invOpen and DoesEntityExist(entity) and Inventory.CanAccessTrunk(entity) do
                 Wait(100)
             end
-
-            if invOpen then client.closeInventory() end
+            if currentInventory == opened and invOpen then client.closeInventory() end
         end)
     end
 
     return true
 end
+
+function client.openInventory(inv, data)
+  if not storageWindow then return openInventory(inv, data) end
+  if openingWindow then return end
+  openingWindow = true
+  local guard <close> = setmetatable({}, openGuard)
+  return openInventory(inv, data)
+end
+
+local function reopenWindow(tab)
+  local inv = tab.inv
+  if inv == 'container' then
+    -- A bag can move to another slot while another tab is active.
+    for slot, item in pairs(PlayerData.inventory) do
+      if item.metadata and item.metadata.container == tab.id then return slot end
+    end
+    return
+  end
+  if inv ~= 'trunk' and inv ~= 'glovebox' then return tab.data end
+
+  local entity = NetworkGetEntityFromNetworkId(tab.data.netid)
+  if entity == 0 or not DoesEntityExist(entity) or IsEntityDead(entity) then return end
+  if inv == 'glovebox' then
+    if cache.vehicle ~= entity then return end
+    if client.gloveboxseatrestriction and cache.seat ~= -1 and cache.seat ~= 0 then return end
+    return { netid = tab.data.netid, entity = entity }
+  end
+  local door = Inventory.CanAccessTrunk(entity)
+  if door then return { netid = tab.data.netid, entity = entity, door = door } end
+end
+
+local function switchWindow(inv, data, id)
+  if not storageWindow or not invOpen or activeWindow == nil or openingWindow or swapActive or usingItem then
+    return false
+  end
+
+  local switching = { from = currentInventory.id or cache.serverId, to = id }
+  openingWindow = true
+  switchingWindow = true
+  local guard <close> = setmetatable({}, openGuard)
+  return openInventory(inv, data, switching) == true
+end
+
+RegisterNUICallback('pockitStorageWindowReady', function(_, cb)
+  cb(storageWindow and windowState() or false)
+end)
+
+RegisterNUICallback('pockitStorageWindowSelect', function(data, cb)
+  if type(data) ~= 'table' or activeWindow == nil then
+    return cb(false)
+  end
+  if data.key == activeWindow then return cb(true) end
+
+  local tab, targetData
+  if data.key ~= 0 then
+    for i = 1, #windowTabs do
+      if windowTabs[i].key == data.key then
+        tab = windowTabs[i]
+        break
+      end
+    end
+    if not tab then return cb(false) end
+    targetData = reopenWindow(tab)
+    if targetData == nil then return cb(false) end
+  end
+
+  cb(switchWindow(tab and tab.inv, targetData, tab and tab.id or false))
+end)
 
 RegisterNetEvent('ox_inventory:openInventory', client.openInventory)
 exports('openInventory', client.openInventory)
@@ -343,6 +496,8 @@ RegisterNetEvent('ox_inventory:forceOpenInventory', function(left, right)
 
 	currentInventory = right or defaultInventory
 	currentInventory.ignoreSecurityChecks = true
+	activeWindow = nil
+	publishWindow()
 	left.items = PlayerData.inventory
 	left.groups = PlayerData.groups
 
@@ -357,7 +512,6 @@ end)
 
 local Animations = lib.load('data.animations')
 local Items = require 'modules.items.client'
-local usingItem = false
 
 local function inventoryItemData(item, count)
   local buttons = item.buttons and {} or nil
@@ -819,11 +973,17 @@ local equipment
 if StorageEquipment then
   equipment = StorageEquipment({
     inventory = function() return PlayerData.inventory end,
-    canEdit = function() return invOpen == true and not invBusy and not usingItem end,
+    canEdit = function() return invOpen == true and not invBusy and not usingItem and not openingWindow and not swapActive end,
     canActivate = function()
       return invHotkeys and not invOpen and not IsNuiFocused() and not IsPauseMenuActive() and canUseItem(false)
     end,
     useHand = function(slot) return useSlot(slot) end,
+    openPouch = function(entry)
+      local id = entry.metadata.container
+      if type(id) ~= 'string' then return false end
+      if currentInventory.id == id then return true end
+      return switchWindow('container', entry.slot, id)
+    end,
     usePouch = function(pouch, item)
       local definition = Items[item.name]
       if not definition or not definition.consume or definition.weapon or definition.ammo or definition.component or
@@ -994,10 +1154,12 @@ function client.closeInventory()
 
 	if invOpen then
 		invOpen = nil
+		quickMoveHeld = false
 		SetNuiFocus(false, false)
 		SetNuiFocusKeepInput(false)
 		Utils.blurOut()
 		closeTrunk()
+		activeWindow = nil
 		SendNUIMessage({ action = 'closeInventory' })
 		SetInterval(client.interval, 200)
 		Wait(200)
@@ -1229,6 +1391,7 @@ end)
 local function setStateBagHandler(stateId)
 	AddStateBagChangeHandler('invOpen', stateId, function(_, _, value)
 		invOpen = value
+		if not value then quickMoveHeld = false end
 	end)
 
 	AddStateBagChangeHandler('invBusy', stateId, function(_, _, value)
@@ -1307,6 +1470,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
     ---@field inventory table<number, SlotWithItem?>
     ---@field weight number
     ---@field groups table<string, number>
+	windowTabs, activeWindow = {}, nil
 	PlayerData = player
 	PlayerData.id = cache.playerId
 	PlayerData.source = cache.serverId
@@ -1547,8 +1711,10 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 			DisableAllControlActions(0)
 			HideHudAndRadarThisFrame()
 
-			for i = 1, #EnableKeys do
-				EnableControlAction(0, EnableKeys[i], true)
+			if not quickMoveHeld then
+				for i = 1, #EnableKeys do
+					EnableControlAction(0, EnableKeys[i], true)
+				end
 			end
 
 			if currentInventory.type == 'drop' or currentInventory.type == 'newdrop' then
@@ -1693,6 +1859,8 @@ RegisterNetEvent('ox_inventory:viewInventory', function(left, right)
 	currentInventory = right or defaultInventory
 	currentInventory.ignoreSecurityChecks = true
     currentInventory.type = 'inspect'
+	activeWindow = nil
+	publishWindow()
 	left.items = PlayerData.inventory
 	left.groups = PlayerData.groups
 
@@ -1709,6 +1877,13 @@ RegisterNUICallback('getItemData', function(itemName, cb)
 	cb(Items[itemName])
 end)
 
+RegisterNUICallback('pockitQuickMoveHeld', function(data, cb)
+  if invOpen and type(data) == 'table' and type(data.held) == 'boolean' then
+    quickMoveHeld = data.held
+  end
+  cb(1)
+end)
+
 if StorageWeaponRules then
   RegisterNUICallback('pockitGridLayout', function(data, cb)
     if type(data) ~= 'table' or type(data.slots) ~= 'number' or data.slots < 1 or data.slots % 1 ~= 0
@@ -1721,7 +1896,16 @@ if StorageWeaponRules then
         items[entry.slot] = { name = entry.name }
       end
     end
-    cb(StorageWeaponRules.layout(data.slots, items, Items) or false)
+    local layout = StorageWeaponRules.layout(data.slots, items, Items)
+    if layout and data.restorePlayerLayout == true and PlayerData.loaded then
+      layout.savedPlayerLayout = lib.callback.await('pockit:grid:loadPlayerLayout', false)
+    end
+    cb(layout or false)
+  end)
+
+  RegisterNUICallback('pockitGridSavePlayerLayout', function(snapshot, cb)
+    if not PlayerData.loaded or type(snapshot) ~= 'table' then return cb(false) end
+    cb(lib.callback.await('pockit:grid:savePlayerLayout', false, snapshot) == true)
   end)
 end
 
@@ -1912,11 +2096,9 @@ lib.callback.register('ox_inventory:startCrafting', function(id, recipe)
 	})
 end)
 
-local swapActive = false
-
 ---Synchronise and validate all item movement between the NUI and server.
 RegisterNUICallback('swapItems', function(data, cb)
-    if swapActive or not invOpen or invBusy or usingItem then return cb(false) end
+    if swapActive or switchingWindow or not invOpen or invBusy or usingItem then return cb(false) end
 
     swapActive = true
 

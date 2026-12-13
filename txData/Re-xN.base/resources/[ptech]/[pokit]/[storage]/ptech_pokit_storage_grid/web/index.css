@@ -1,9 +1,24 @@
 .inventory-grid-container.pokit-grid-container {
   --pokit-cell-w: 5.1vh;
   --pokit-cell-h: 5.21vh;
-  gap: 1px;
+  --pokit-gap: 1px;
+  --pokit-half-gap: calc(var(--pokit-gap) / 2);
+  gap: var(--pokit-gap);
   align-content: start;
   grid-auto-rows: var(--pokit-cell-h);
+}
+
+/* Adjacent hitboxes meet halfway across the gap. The slot stays in its original box. */
+.pokit-grid-hitbox {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: calc(0px - var(--pokit-half-gap));
+}
+
+.pokit-grid-hitbox > .inventory-slot {
+  position: absolute;
+  inset: var(--pokit-half-gap);
 }
 
 .pokit-grid-container .pokit-grid-space,
@@ -28,6 +43,24 @@
   background-image:
     repeating-linear-gradient(to right, transparent 0 var(--pokit-cell-w), #d5e2ed19 var(--pokit-cell-w) calc(var(--pokit-cell-w) + 1px)),
     repeating-linear-gradient(to bottom, transparent 0 var(--pokit-cell-h), #d5e2ed19 var(--pokit-cell-h) calc(var(--pokit-cell-h) + 1px));
+  content: "";
+  pointer-events: none;
+}
+
+.pokit-grid-container .pokit-grid-preview {
+  z-index: 1;
+}
+
+.pokit-grid-preview::after {
+  position: absolute;
+  left: var(--pokit-preview-left);
+  top: var(--pokit-preview-top);
+  width: var(--pokit-preview-width);
+  height: var(--pokit-preview-height);
+  clip-path: var(--pokit-preview-mask);
+  background-color: #72c9ff55;
+  box-shadow: inset 0 0 0 1px #a1ddff;
+  border-radius: 2px;
   content: "";
   pointer-events: none;
 }

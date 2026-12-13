@@ -1,6 +1,11 @@
 assert(lib.checkDependency('qbx_core', '1.18.1'), 'qbx_core v1.18.1 or higher is required')
 assert(lib.checkDependency('qbx_vehicles', '1.2.0'), 'qbx_vehicles v1.2.0 or higher is required')
 
+-- Configured resources can start before Motive's queued startup event has run.
+if GetResourceState('qbx_vehicles') ~= 'started' then
+    assert(StartResource('qbx_vehicles'), 'qbx_vehicles could not be started')
+end
+
 local Inventory = require 'modules.inventory.server'
 local db = require 'modules.mysql.server'
 

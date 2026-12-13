@@ -1,0 +1,63 @@
+#ptech-chat-item-picker[hidden] { display: none; }
+
+#ptech-chat-item-picker {
+  position: fixed;
+  z-index: 10;
+  top: 27vh;
+  right: 2vw;
+  width: min(22rem, 48vw);
+  max-height: min(52vh, 30rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  padding: 0.7rem;
+  border: 1px solid #404b5e;
+  border-radius: 10px;
+  background: #161c27;
+  color: #eff2f7;
+  font: 14px system-ui, sans-serif;
+}
+
+#ptech-chat-item-picker h2 {
+  padding: 0 0.2rem;
+  font-size: 1rem;
+}
+
+#ptech-chat-item-picker .ptech-item-list {
+  display: grid;
+  gap: 0.35rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#ptech-chat-item-picker button {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #303b4e;
+  border-radius: 6px;
+  background: #101620;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#ptech-chat-item-picker button:hover,
+#ptech-chat-item-picker button:focus-visible { background: #263449; }
+
+#ptech-chat-item-picker img {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+#ptech-chat-item-picker small {
+  display: block;
+  color: #aebbd0;
+  overflow-wrap: anywhere;
+}

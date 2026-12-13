@@ -34,6 +34,7 @@ function Grid.apply(item, name, isWeapon)
   local storage = shape(settings.width or defaults.width, settings.height or defaults.height, settings.shape or defaults.shape)
   storage.maxStack = settings.maxStack or defaults.maxStack or 1
   assert(type(storage.maxStack) == 'number' and storage.maxStack >= 1 and storage.maxStack % 1 == 0, 'Invalid grid stack limit')
+  storage.unlimitedStack = settings.unlimitedStack == true
   if settings.weight then item.weight = settings.weight end
   if isWeapon then item.stack = item.throwable == true and not item.ammoname and storage.maxStack > 1 end
   item.storage = storage
@@ -41,6 +42,7 @@ end
 
 function Grid.stackLimit(item, metadata)
   if not item.stack or metadata and (metadata.serial or metadata.container) then return 1 end
+  if item.storage and item.storage.unlimitedStack then return math.huge end
   return item.storage and item.storage.maxStack or config.defaults.maxStack
 end
 
@@ -59,9 +61,11 @@ local function pack(slots, contents, getItem, changes, forDisplay)
     area = area + dimensions.area
   end
   for slot, entry in pairs(contents) do
-    if not changes or changes[slot] == nil then add(slot, entry) end
+    if slot > 0 and (not changes or changes[slot] == nil) then add(slot, entry) end
   end
-  for slot, entry in pairs(changes or {}) do add(slot, entry) end
+  for slot, entry in pairs(changes or {}) do
+    if slot > 0 then add(slot, entry) end
+  end
   if area > capacity then return false end
 
   table.sort(pending, function(left, right)
