@@ -3,7 +3,6 @@ RegisterServerEvent('chat:addTemplate')
 RegisterServerEvent('chat:addMessage')
 RegisterServerEvent('chat:addSuggestion')
 RegisterServerEvent('chat:removeSuggestion')
-RegisterServerEvent('_chat:messageEntered')
 RegisterServerEvent('chat:clear')
 RegisterServerEvent('__cfx_internal:commandFallback')
 
@@ -201,28 +200,17 @@ local function routeMessage(source, author, message, mode, fromConsole)
     end
 end
 
-AddEventHandler('_chat:messageEntered', function(author, color, message, mode)
-    if not message or not author then
-        return
-    end
-
-    local source = source
-
-    routeMessage(source, author, message, mode)
-end)
-
-AddEventHandler('__cfx_internal:commandFallback', function(command)
-    local name = GetPlayerName(source)
-
-    -- route the message as if it were a /command
-    routeMessage(source, name, '/' .. command, nil, true)
+AddEventHandler('__cfx_internal:commandFallback', function()
+    local player = tonumber(source)
+    if not player or player < 1 then return end
 
     CancelEvent()
+    TriggerClientEvent('chat:addMessage', player, { args = { '^1不明なコマンドです。' } })
 end)
 
 -- player join messages
 AddEventHandler('playerJoining', function()
-    if GetConvarInt('chat_showJoins', 1) == 0 then
+    if GetConvarInt('chat_showJoins', 0) == 0 then
         return
     end
 
@@ -230,7 +218,7 @@ AddEventHandler('playerJoining', function()
 end)
 
 AddEventHandler('playerDropped', function(reason)
-    if GetConvarInt('chat_showQuits', 1) == 0 then
+    if GetConvarInt('chat_showQuits', 0) == 0 then
         return
     end
 
@@ -238,7 +226,8 @@ AddEventHandler('playerDropped', function(reason)
 end)
 
 RegisterCommand('say', function(source, args, rawCommand)
-    routeMessage(source, (source == 0) and 'console' or GetPlayerName(source), rawCommand:sub(5), nil, true)
+    if source ~= 0 then return end
+    routeMessage(source, 'console', rawCommand:sub(5), nil, true)
 end)
 
 -- command suggestions for clients
@@ -249,7 +238,7 @@ local function refreshCommands(player)
         local suggestions = {}
 
         for _, command in ipairs(registeredCommands) do
-            if IsPlayerAceAllowed(player, ('command.%s'):format(command.name)) then
+            if command.name ~= 'say' and IsPlayerAceAllowed(player, ('command.%s'):format(command.name)) then
                 table.insert(suggestions, {
                     name = '/' .. command.name,
                     help = ''

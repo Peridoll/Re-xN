@@ -286,6 +286,22 @@ exports('GetInventoryItems', function(inv, owner)
 	return getInventory(inv, owner)?.items
 end)
 
+function Inventory.GetNearbyWindowStashes(player, getCoords, instance)
+  local tabs = {}
+  for name, stash in pairs(RegisteredStashes) do
+    if stash.coords and (not stash.instance or stash.instance == instance) and
+        (not stash.groups or server.hasGroup(player, stash.groups)) then
+      local coords = getCoords(stash)
+      if coords then
+        local owner = stash.owner == true and player.owner or stash.owner
+        local id = owner and ('%s:%s'):format(name, owner) or name
+        tabs[#tabs + 1] = { id = id, data = name, label = stash.label or name, coords = coords, distance = stash.distance }
+      end
+    end
+  end
+  return tabs
+end
+
 ---@param inv inventory
 ---@param slotId number
 ---@return OxInventory?
@@ -403,8 +419,9 @@ end
 
 local Items = require 'modules.items.server'
 
--- These entries are saved with the player's items and excluded from grid capacity.
-local walletSlots = { [-1] = 'money', [-2] = 'black_money' }
+-- Keep the old dirty-money slot reserved while existing characters are migrated.
+local oldDirtySlot = -2
+local walletSlots = { [-1] = 'money', [oldDirtySlot] = 'black_money' }
 Inventory.WalletSlots = walletSlots
 
 local function isContainerItem(item, metadata)
@@ -1806,10 +1823,68 @@ end
 
 local GetLocks = require 'modules.locks'
 
+function Inventory.MoveLegacyDirtyMoney(inv)
+  local dirty = inv.items[oldDirtySlot]
+  if not dirty or dirty.name ~= 'black_money' then return end
+
+  local item = Items(dirty.name)
+  if not item then return false end
+  local plan
+  if StorageGrid then
+    plan = StorageGrid.planAdd(inv, item, dirty.count, dirty.metadata or {}, nil, Items,
+      function(metadata, count) return metadata, count end)
+  else
+    local empty
+    for slot = 1, inv.slots do
+      local entry = inv.items[slot]
+      if entry and entry.name == dirty.name and entry.stack and table.matches(entry.metadata, dirty.metadata) then
+        plan = { { slot = slot, count = dirty.count, metadata = dirty.metadata } }
+        break
+      elseif not entry and not empty then
+        empty = slot
+      end
+    end
+    if not plan and empty then plan = { { slot = empty, count = dirty.count, metadata = dirty.metadata } } end
+  end
+  if not plan then return false end
+
+  local ids = { ('inventory-%s:slot-%s'):format(inv.id, oldDirtySlot) }
+  for _, destination in ipairs(plan) do
+    ids[#ids + 1] = ('inventory-%s:slot-%s'):format(inv.id, destination.slot)
+  end
+  local locks <close> = GetLocks(ids)
+  if not locks then return false end
+
+  local updates = { { item = { slot = oldDirtySlot }, inventory = inv.id } }
+  inv.items[oldDirtySlot] = nil
+  inv.weight -= dirty.weight
+  for _, destination in ipairs(plan) do
+    local existing = inv.items[destination.slot]
+    local moved = table.clone(existing or dirty)
+    moved.slot = destination.slot
+    moved.count = destination.count + (existing and existing.count or 0)
+    moved.metadata = destination.metadata
+    moved.weight = Inventory.SlotWeight(item, moved)
+    inv.weight += moved.weight - (existing and existing.weight or 0)
+    inv.items[moved.slot] = moved
+    updates[#updates + 1] = { item = moved, inventory = inv.id }
+  end
+  inv.changed = true
+  return updates
+end
+
+local function bulkSlotBlocked(player, inventory, slot)
+  local item = inventory.items[slot]
+  return inventory.weapon == slot or (inventory.usingItem and inventory.usingItem.slot == slot) or
+    (inventory == player and player.containerSlot == slot) or
+    (item and Inventory.IsEquipped and Inventory.IsEquipped(inventory, item))
+end
+
 ---@param source number
 ---@param data SwapSlotData
-lib.callback.register('ox_inventory:swapItems', function(source, data)
+local function swapItems(source, data, bulk)
     if type(data) ~= 'table' or type(data.fromSlot) ~= 'number' or type(data.toSlot) ~= 'number' then return false end
+    if data.toSlot == oldDirtySlot then return false end
 
     local walletFrom, walletTo = walletSlots[data.fromSlot], walletSlots[data.toSlot]
     local walletCurrency = walletFrom or walletTo
@@ -1827,7 +1902,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
 	if not playerInventory or not playerInventory.open then return end
 
-	local toInventory = (data.toType == 'player' and playerInventory) or Inventory(playerInventory.open)
+	local toInventory = bulk and bulk.target or (data.toType == 'player' and playerInventory) or Inventory(playerInventory.open)
 	local fromInventory = (data.fromType == 'player' and playerInventory) or Inventory(playerInventory.open)
 
 	if not fromInventory or not toInventory then
@@ -1836,6 +1911,10 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 	end
 
     if data.toType == 'inspect' or data.fromType == 'inspect' then return end
+    if (data.fromId ~= nil and data.fromId ~= fromInventory.id) or
+        (data.toId ~= nil and data.toId ~= toInventory.id) then return false end
+    if data.pokitQuick and (not StorageGrid and not bulk or playerInventory.inspecting or walletCurrency or
+        data.toType == 'newdrop' or fromInventory.id ~= data.fromId or toInventory.id ~= data.toId) then return false end
 
     if walletCurrency then
         local normalInventory = walletFrom and toInventory or fromInventory
@@ -1844,10 +1923,14 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
             data.fromType == 'shop' or data.fromType == 'crafting' or data.fromType == 'newdrop' then return false end
     end
 
-    local activeSlots <close> = GetLocks({
+    local locks = {
        	('inventory-%s:slot-%s'):format(fromInventory.id, data.fromSlot),
         ('inventory-%s:slot-%s'):format(toInventory.id, data.toSlot)
-    })
+    }
+    if bulk and playerInventory.containerSlot then
+        locks[#locks + 1] = ('inventory-%s:slot-%s'):format(playerInventory.id, playerInventory.containerSlot)
+    end
+    local activeSlots <close> = GetLocks(locks)
 
 	if not activeSlots then
 		return false, {
@@ -1874,6 +1957,19 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
 	---@return boolean
 	local function partiesPresent()
+        if bulk and (not bulk.canAccess() or fromInventory.items[data.fromSlot] ~= bulk.entry or
+            fromInventory.weight ~= bulk.fromWeight or toInventory.weight ~= bulk.toWeight or
+            bulk.entry.count ~= bulk.count or bulk.entry.weight ~= bulk.weight or
+            not table.matches(bulk.entry.metadata, bulk.metadata) or
+            toInventory.items[data.toSlot] ~= toData or
+            toData and (toData.count ~= bulk.targetCount or toData.weight ~= bulk.targetWeight or
+              not table.matches(toData.metadata, bulk.targetMetadata)) or
+            bulkSlotBlocked(playerInventory, fromInventory, data.fromSlot) or
+            bulkSlotBlocked(playerInventory, toInventory, data.toSlot)) then return false end
+        if bulk and StorageGrid then
+            local count = StorageGrid.moveCount(fromInventory, toInventory, data.fromSlot, data.toSlot, data.count, Items)
+            if not count or count < data.count then return false end
+        end
         if walletCurrency then
             -- A hook can yield while an account payment or an inventory close completes.
             if playerInventory.open ~= openedInventory or playerInventory.inspecting or
@@ -1913,6 +2009,14 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
             data.count = fromData.count
         end
 
+    if bulk and (fromData ~= bulk.entry or fromData.count ~= bulk.count or
+        bulkSlotBlocked(playerInventory, fromInventory, data.fromSlot) or
+        bulkSlotBlocked(playerInventory, toInventory, data.toSlot)) then return false end
+
+    if data.pokitQuick and (data.name ~= fromData.name or
+        data.merge and (not toData or not toData.stack or toData.name ~= fromData.name or
+          not table.matches(toData.metadata, fromData.metadata)) or not data.merge and toData) then return false end
+
     if walletCurrency then
       if fromData.name ~= walletCurrency or not fromData.stack or
           toData and (toData.name ~= walletCurrency or not toData.stack or not table.matches(toData.metadata, fromData.metadata)) then
@@ -1948,6 +2052,24 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
                 local count = StorageGrid.moveCount(fromInventory, toInventory, data.fromSlot, data.toSlot, data.count, Items)
                 if not count then return false, 'inventory_full' end
                 data.count = count
+            end
+
+            if bulk and data.count > 1 and fromInventory.type ~= 'container' then
+                local item = Items(fromData.name)
+                local weightLimit = toInventory.maxWeight - toInventory.weight + (toData and toData.weight or 0)
+                local projected = { metadata = table.deepclone(fromData.metadata) }
+                local lower, upper = 0, data.count
+                while lower < upper do
+                    local count = lower + math.ceil((upper - lower) / 2)
+                    projected.count = count + (toData and toData.count or 0)
+                    if Inventory.SlotWeight(item, projected) <= weightLimit then
+                        lower = count
+                    else
+                        upper = count - 1
+                    end
+                end
+                if lower == 0 then return false, 'cannot_carry_other' end
+                data.count = lower
             end
 
 			local container, containerItem = (not sameInventory and playerInventory.containerSlot) and (fromInventory.type == 'container' and fromInventory or toInventory)
@@ -2177,6 +2299,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
                             inventory = fromInventory.id
                         }
                     }, true)
+                    if bulk and #items > 0 then playerInventory:syncSlotsWithClients(items, true) end
                 end
             end)
 
@@ -2212,10 +2335,81 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 				end
 			end
 
-			return containerItem and containerItem.weight or true, nil, weaponSlot
+			return containerItem and containerItem.weight or true, nil, weaponSlot, data.pokitQuick and data.count or nil
 		end
 	end
+end
+
+lib.callback.register('ox_inventory:swapItems', function(source, data)
+  return swapItems(source, data)
 end)
+
+function Inventory.MoveWindowItems(player, from, target, canAccess)
+  local provisional = not target
+  local result = { moved = 0, remaining = 0 }
+  local finish <close> = setmetatable({}, {
+    __close = function()
+      if not provisional or not target then return end
+      if next(target.items) then
+        Inventory.Drops[target.id] = { coords = target.coords, instance = target.instance }
+        TriggerClientEvent('ox_inventory:createDrop', -1, target.id, Inventory.Drops[target.id])
+      else
+        Inventories[target.id] = nil
+      end
+    end,
+  })
+
+  if provisional then
+    local id = generateInvId('drop')
+    target = Inventory.Create(id, ('Drop %s'):format(id:sub(6)), 'drop', shared.dropslots, 0, shared.dropweight, false, {})
+    if not target then return false end
+    target.coords = GetEntityCoords(player.player.ped)
+    target.instance = Player(player.id).state.instance
+  end
+
+  local function transfer(slot, toSlot, entry, merge)
+    if not canAccess() then return 0 end
+    local destination = target.items[toSlot]
+    local _, _, _, moved = swapItems(player.id, {
+      fromType = from.type, fromId = from.id, fromSlot = slot, toType = target.type, toId = target.id, toSlot = toSlot,
+      count = entry.count, name = entry.name, merge = merge, pokitQuick = true,
+    }, {
+      target = target, entry = entry, count = entry.count, canAccess = canAccess, weight = entry.weight,
+      fromWeight = from.weight, toWeight = target.weight,
+      metadata = table.deepclone(entry.metadata),
+      targetCount = destination and destination.count, targetWeight = destination and destination.weight,
+      targetMetadata = destination and table.deepclone(destination.metadata),
+    })
+    return moved or 0
+  end
+
+  local original = table.clone(from.items)
+  for slot = 1, from.slots do
+    local entry = original[slot]
+    if entry and from.items[slot] == entry and canAccess() and not bulkSlotBlocked(player, from, slot) then
+      local empty = {}
+      for toSlot = 1, target.slots do
+        local destination = target.items[toSlot]
+        if destination and destination.stack and destination.name == entry.name and table.matches(destination.metadata, entry.metadata) then
+          result.moved = result.moved + transfer(slot, toSlot, entry, true)
+          if from.items[slot] ~= entry then break end
+        elseif not destination and not bulkSlotBlocked(player, target, toSlot) then
+          empty[#empty + 1] = toSlot
+        end
+      end
+      for _, toSlot in ipairs(empty) do
+        if from.items[slot] ~= entry then break end
+        if not target.items[toSlot] then
+          local moved = transfer(slot, toSlot, entry, false)
+          result.moved = result.moved + moved
+          if moved == 0 then break end
+        end
+      end
+    end
+    if from.items[slot] then result.remaining = result.remaining + 1 end
+  end
+  return result
+end
 
 function Inventory.Confiscate(source)
 	local inv = Inventory(source)
@@ -2265,8 +2459,9 @@ function Inventory.Return(source)
     inv.changed = true
     inv.weight = totalWeight
     inv.items = inventory
+    Inventory.MoveLegacyDirtyMoney(inv)
 
-    TriggerClientEvent('ox_inventory:inventoryReturned', source, { inventory, totalWeight })
+    TriggerClientEvent('ox_inventory:inventoryReturned', source, { inventory, inv.weight })
 
     if server.syncInventory then server.syncInventory(inv) end
 end
@@ -2785,11 +2980,9 @@ local function updateWeapon(source, action, value, slot, specialAmmo, magazineRe
 			end
 
 			local magazine = PockitMagazines and weapon.metadata.pockitMagazine
-			if magazine then
-				if action == 'load' then return false end
-				if action == 'ammo' and (inventory.weapon ~= slot or magazine.revision ~= magazineRevision or
-					vtype ~= 'number' or value < 0 or value >= math.huge or value % 1 ~= 0) then return false end
-			end
+			if magazine and action == 'load' then return false end
+			if action == 'ammo' and (inventory.weapon ~= slot or vtype ~= 'number' or not (value >= 0 and value < math.huge) or
+				magazine and (magazine.revision ~= magazineRevision or value % 1 ~= 0)) then return false end
 
 			if vtype == 'number' and value < 0 then
 				value = 0
@@ -2827,15 +3020,14 @@ local function updateWeapon(source, action, value, slot, specialAmmo, magazineRe
                     local safeValue = math.max(0, math.min(100, math.floor(value)))
                     weapon.metadata.durability = safeValue
                     weapon.metadata.ammo = safeValue
-				elseif value < weapon.metadata.ammo then
+				elseif weapon.metadata.ammo and item.ammoname and not item.throwable and value % 1 == 0 and value < weapon.metadata.ammo then
 					local previousWeight = weapon.weight
-					local durability = Items(weapon.name).durability * math.abs((weapon.metadata.ammo or 0.1) - value)
+					Items.RecordWeaponShots(item, weapon.metadata, weapon.metadata.ammo - value)
 					weapon.metadata.ammo = value
-					weapon.metadata.durability = weapon.metadata.durability - durability
 					weapon.weight = Inventory.SlotWeight(item, weapon)
+					inventory.changed = true
 					if magazine then
 						inventory.weight += weapon.weight - previousWeight
-						inventory.changed = true
 					end
 				end
 			elseif action == 'melee' then
@@ -3033,9 +3225,11 @@ elseif ExternalInventoryItems and ExternalInventoryItems.pokit_clothing then
   require('modules.clothing.server')(Inventory, GetLocks)
 end
 
+require('modules.weapon_custom.server')(Inventory, Items, GetLocks)
+
 -- Swap the bundle and its pieces as one operation, including the grid fit check.
 exports('ReplaceClothingItems', function(source, inputs, outputs)
-  if GetInvokingResource() ~= 'ptech_pokit_clothing_item' then return false end
+  if GetInvokingResource() ~= 'ptech_pokit_clothing_catalog' then return false end
   local inv = Inventory(source)
   if not inv or not inv.player or Player(source).state.invBusy then return false, 'inventory_busy' end
 

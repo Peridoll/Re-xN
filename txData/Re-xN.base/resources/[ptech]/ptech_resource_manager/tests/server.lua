@@ -18,8 +18,14 @@ add('ptech_resource_manager', {}, 'started')
 add('qbx_core', {}, 'started')
 add('provider')
 add('consumer', { 'alias' })
+add('ox_lib')
+add('ox_target')
+add('qbx_carwash')
 metadata.provider.provide = { 'alias' }
 metadata.consumer.shared_script = { '@base/init.lua', '@base/init.lua' }
+metadata.ox_target.description = { '' }
+metadata.ptech_resource_manager.description = { 'P-Tech ResourceManager' }
+metadata.qbx_carwash.description = { 'Paid vehicle washes' }
 
 function GetCurrentResourceName() return 'ptech_resource_manager' end
 function GetNumResources() return #names end
@@ -56,7 +62,7 @@ end
 
 assert(loadfile('client.lua'))
 assert(loadfile('fxmanifest.lua'))
-for _, file in ipairs({ 'startup', 'config', 'graph', 'main' }) do dofile('server/' .. file .. '.lua') end
+for _, file in ipairs({ 'startup', 'config', 'graph', 'descriptions', 'main' }) do dofile('server/' .. file .. '.lua') end
 local function send(action, op, targets, token)
   time = time + 200
   source = 4
@@ -72,6 +78,13 @@ local function order(expected)
 end
 local init = send('list')
 assert(init.ok and init.data.resources[1].folder == '[folder]')
+local listed = {}
+for _, row in ipairs(init.data.resources) do listed[row.name] = row end
+assert(listed.ox_lib.description == ResourceDescriptions.ox_lib)
+assert(listed.ox_target.description == ResourceDescriptions.ox_target)
+assert(listed.ptech_resource_manager.description == ResourceDescriptions.ptech_resource_manager)
+assert(listed.qbx_carwash.description == 'Paid vehicle washes')
+assert(listed.base.description == nil)
 assert(run('start', { 'left', 'leaf' }).ok)
 order('+base,+left,+right,+leaf')
 assert(not run('start', { 'bad' }).ok)

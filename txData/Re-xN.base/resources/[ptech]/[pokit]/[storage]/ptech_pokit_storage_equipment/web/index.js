@@ -20,16 +20,22 @@
   const equipment = document.createElement("section");
   equipment.className = "pockit-equipment";
   equipment.setAttribute("aria-label", "装備");
-  const list = document.createElement("div");
-  list.className = "pockit-equipment-slots";
-  const figure = document.createElement("div");
+  const figure = document.createElement("img");
   figure.className = "pockit-equipment-figure";
-  figure.setAttribute("aria-hidden", "true");
+  figure.alt = "プレイヤーのシルエット";
+  figure.draggable = false;
+  figure.src = new URL("silhouettes.png", document.currentScript.src).href;
+  const hands = document.createElement("div");
+  hands.className = "pockit-equipment-hands";
+  const handSlots = document.createElement("div");
+  handSlots.className = "pockit-hand-slots";
+  const waist = document.createElement("div");
+  waist.className = "pockit-equipment-waist";
   const status = document.createElement("p");
   status.className = "pockit-equipment-status";
   status.setAttribute("role", "status");
-  status.hidden = true;
-  equipment.append(list, status);
+  hands.append(handSlots, status);
+  equipment.append(figure, hands, waist);
 
   const wheel = document.createElement("section");
   wheel.className = "pockit-pouch-wheel";
@@ -37,10 +43,11 @@
   wheel.hidden = true;
   document.body.append(wheel);
 
-  let slots = [];
   let wheelState;
-  let dragSlot;
+  let figureReady = false;
   let inventoryOpen = Boolean(root.querySelector(".inventory-wrapper"));
+  let dragSlot;
+  let updatingSlot = false;
 
   function text(tag, className, value) {
     const element = document.createElement(tag);
@@ -58,64 +65,55 @@
     return image;
   }
 
-  function renderEquipment() {
-    const cells = [figure];
+  function clearEquipmentDrag() {
+    dragSlot = undefined;
+    equipment.querySelector(".pockit-equipment-drop")?.classList.remove("pockit-equipment-drop");
+  }
 
-    for (const slot of slots) {
-      const target = document.createElement("div");
-      target.className = "pockit-equipment-slot";
-      target.dataset.slot = slot.id;
-      const label = text("div", "pockit-slot-label", slot.label);
-      if (slot.key) label.append(text("kbd", "pockit-slot-key", slot.key));
-      target.append(label);
+  async function setSlot(data) {
+    if (updatingSlot || !inventoryOpen) return;
+    status.textContent = "";
+    updatingSlot = true;
+    const changed = await request("pockitEquipmentSet", data);
+    updatingSlot = false;
+    if (!changed && inventoryOpen) status.textContent = "装備を変更できませんでした";
+  }
 
-      if (slot.item) {
-        const isPouch = slot.kind === "pouch";
-        const content = text(isPouch ? "button" : "span", "pockit-equipped-item", slot.item.label);
-        content.title = slot.item.label;
-        content.prepend(icon(slot.item));
-        if (isPouch) {
-          content.type = "button";
-          content.setAttribute("aria-label", `${slot.item.label}を開く`);
-          content.addEventListener("click", async () => {
-            status.hidden = true;
-            if (await request("pockitEquipmentOpenPouch", { id: slot.id }) || !inventoryOpen) return;
-            status.textContent = "ポーチを開けませんでした";
-            status.hidden = false;
-          });
-        }
+  function renderSlots(slots) {
+    const handCards = [];
+    const waistCards = [];
+    for (const { id, label, kind, key, item } of slots) {
+      const card = document.createElement("div");
+      card.className = "pockit-equipment-slot";
+      card.dataset.equipmentSlot = id;
 
-        const remove = text("button", "pockit-equipment-remove", "外す");
+      const heading = text("div", "pockit-equipment-heading", label);
+      if (key) heading.append(text("kbd", "pockit-equipment-key", key));
+      card.append(heading);
+
+      if (item) {
+        card.title = item.label;
+        card.append(icon(item), text("span", "pockit-equipment-item", item.label));
+        const remove = text("button", "pockit-equipment-remove", "×");
         remove.type = "button";
-        remove.setAttribute("aria-label", `${slot.label}の装備を外す`);
-        remove.addEventListener("click", () => request("pockitEquipmentSet", { id: slot.id, remove: true }));
-        target.append(content, remove);
+        remove.setAttribute("aria-label", `${label}から${item.label}を外す`);
+        remove.title = "外す";
+        remove.addEventListener("click", () => setSlot({ id, slot: item.slot, remove: true }));
+        card.append(remove);
       } else {
-        target.append(text("span", "pockit-empty-slot", "ここにドロップ"));
+        const hint = kind === "magazine" ? "ここにドロップ" : "武器をドロップ";
+        card.append(text("span", "pockit-equipment-empty", hint));
       }
 
-      target.addEventListener("dragover", (event) => {
-        if (!dragSlot) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        target.classList.add("pockit-drop-target");
-      });
-      target.addEventListener("dragleave", () => target.classList.remove("pockit-drop-target"));
-      target.addEventListener("drop", (event) => {
-        if (!dragSlot) return;
-        event.preventDefault();
-        event.stopPropagation();
-        request("pockitEquipmentSet", { id: slot.id, slot: dragSlot });
-        clearDrag();
-      });
-      cells.push(target);
+      (kind === "magazine" ? waistCards : handCards).push(card);
     }
-    list.replaceChildren(...cells);
+    handSlots.replaceChildren(...handCards);
+    waist.replaceChildren(...waistCards);
   }
 
   function mountEquipment() {
     const wrapper = inventoryOpen && root.querySelector(".inventory-wrapper");
-    if (!wrapper || !slots.length) {
+    if (!wrapper || !figureReady) {
       equipment.remove();
     } else if (equipment.parentNode !== wrapper) {
       wrapper.append(equipment);
@@ -154,39 +152,66 @@
     wheel.hidden = false;
   }
 
-  function clearDrag() {
-    dragSlot = undefined;
-    for (const target of equipment.querySelectorAll(".pockit-drop-target")) {
-      target.classList.remove("pockit-drop-target");
-    }
-  }
-
   document.addEventListener("dragstart", (event) => {
-    const slot = event.target.closest?.("[data-pockit-player-slot]");
-    dragSlot = slot ? Number(slot.dataset.pockitPlayerSlot) : undefined;
+    clearEquipmentDrag();
+    const slot = Number(event.target.closest?.("[data-pockit-player-slot]")?.dataset.pockitPlayerSlot);
+    if (Number.isInteger(slot) && slot > 0) dragSlot = slot;
   }, true);
-  document.addEventListener("dragend", clearDrag, true);
+  document.addEventListener("dragend", clearEquipmentDrag, true);
+  document.addEventListener("drop", clearEquipmentDrag);
+
+  equipment.addEventListener("dragover", (event) => {
+    const target = event.target.closest("[data-equipment-slot]");
+    if (!target || !dragSlot || updatingSlot) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const highlighted = equipment.querySelector(".pockit-equipment-drop");
+    if (highlighted !== target) highlighted?.classList.remove("pockit-equipment-drop");
+    target.classList.add("pockit-equipment-drop");
+  });
+
+  equipment.addEventListener("dragleave", (event) => {
+    const target = event.target.closest(".pockit-equipment-drop");
+    if (target && !target.contains(event.relatedTarget)) target.classList.remove("pockit-equipment-drop");
+  });
+
+  equipment.addEventListener("drop", (event) => {
+    const target = event.target.closest("[data-equipment-slot]");
+    if (!target || !dragSlot || updatingSlot) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const slot = dragSlot;
+    clearEquipmentDrag();
+    setSlot({ id: target.dataset.equipmentSlot, slot });
+  });
 
   window.addEventListener("message", ({ data: event }) => {
     switch (event?.action) {
       case "setupInventory":
       case "setInventoryVisible":
         inventoryOpen = event.action === "setupInventory" || event.data === true;
-        if (inventoryOpen) request("pockitEquipmentReady");
-        if (!inventoryOpen) clearDrag();
+        if (inventoryOpen) {
+          request("pockitEquipmentReady");
+        } else {
+          clearEquipmentDrag();
+          status.textContent = "";
+        }
         mountEquipment();
         break;
       case "closeInventory":
         inventoryOpen = false;
-        status.hidden = true;
-        clearDrag();
+        clearEquipmentDrag();
+        status.textContent = "";
         mountEquipment();
         break;
-      case "pockitEquipment:update":
-        slots = event.data;
+      case "pockitEquipment:figure":
+        figure.dataset.body = event.data === "female" ? "female" : "male";
+        figureReady = true;
         document.body.classList.add("pockit-equipment-enabled");
-        renderEquipment();
         mountEquipment();
+        break;
+      case "pockitEquipment:slots":
+        renderSlots(Array.isArray(event.data) ? event.data : []);
         break;
       case "pockitEquipment:wheel":
         wheelState = event.data;

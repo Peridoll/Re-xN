@@ -1,5 +1,5 @@
 local Equipment = require 'modules.equipment.shared'
-local clothingResource = 'ptech_pokit_clothing_item'
+local clothingResource = 'ptech_pokit_clothing_catalog'
 
 local function isClothing(entry)
   return entry and (entry.name == 'pokit_clothing' or entry.name == 'pokit_outfit')

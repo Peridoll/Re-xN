@@ -23,6 +23,7 @@ shared = {
 }
 
 shared.dropslots = GetConvarInt('inventory:dropslots', shared.playerslots)
+shared.windowDistance = 1.5
 shared.dropweight = GetConvarInt('inventory:dropweight', shared.playerweight)
 
 do

@@ -230,6 +230,11 @@ local function initializeInventory()
   local snapshot, clientSnapshot = definitions.load(isServer, baseItems, baseWeapons, bootstrap and bootstrap.definitions)
   externalItems = snapshot.items
   environment.ExternalInventoryItems = externalItems
+  if isServer then
+    environment.InventoryItemOrigins = snapshot.owners
+    environment.InventoryItemCatalogs = snapshot.catalogs
+    environment.InventoryBaseItems = baseItems
+  end
 
   if selected.weapon == weaponResource then
     handlers['pockit.magazines.config'] = { owner = weaponResource, path = 'config/magazines.lua' }
@@ -286,12 +291,14 @@ local function initializeInventory()
         return
       end
 
-      local definitionsOnDisk = definitions.collect(baseItems, baseWeapons).items
-      local added = environment.AddExternalInventoryItems(definitionsOnDisk)
+      local updatedDefinitions = definitions.collect(baseItems, baseWeapons)
+      environment.InventoryItemCatalogs = updatedDefinitions.catalogs
+      local added = environment.AddExternalInventoryItems(updatedDefinitions.items)
       local count = 0
       for name in pairs(added) do
-        local item = definitionsOnDisk[name]
+        local item = updatedDefinitions.items[name]
         externalItems[name] = item
+        environment.InventoryItemOrigins[name] = updatedDefinitions.owners[name]
         clientSnapshot.items[name] = definitions.clientItem(item)
         count = count + 1
       end

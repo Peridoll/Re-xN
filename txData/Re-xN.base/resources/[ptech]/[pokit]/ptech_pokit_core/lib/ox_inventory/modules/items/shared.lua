@@ -91,8 +91,33 @@ for type, data in pairs(lib.load('data.weapons') or {}) do
 			if StorageWeaponRules then StorageWeaponRules.apply(v, k) end
 			v.durability = v.durability or 0.05
 			v.weapon = true
+
+			if not isServer and (k == 'WEAPON_APPISTOL' or k == 'WEAPON_CARBINERIFLE') then
+				v.buttons = v.buttons or {}
+				v.buttons[#v.buttons + 1] = {
+					label = 'カスタムを開く',
+					action = function(slot)
+						if GetResourceState('ptech_pokit_weapon_custom') ~= 'started' then
+							return lib.notify({ type = 'error', description = 'Weapon Custom が起動していません。' })
+						end
+						exports.ptech_pokit_weapon_custom:openFromSlot(slot)
+					end,
+				}
+			end
+			if not isServer then
+				v.buttons = v.buttons or {}
+				v.buttons[#v.buttons + 1] = {
+					label = '性能を見る',
+					action = function(slot)
+						if GetResourceState('ptech_pokit_weapon_status') ~= 'started' then
+							return lib.notify({ type = 'error', description = 'Weapon Status が起動していません。' })
+						end
+						exports.ptech_pokit_weapon_status:openFromSlot(slot)
+					end,
+				}
+			end
 		else
-			v.stack = true
+			v.stack = not (PockitMagazines and PockitMagazines.isLegacyClip(k))
 		end
 
 		v[type == 'Ammo' and 'ammo' or type == 'Components' and 'component' or type == 'Tints' and 'tint' or 'weapon'] = true
@@ -136,6 +161,7 @@ function AddExternalInventoryItems(definitions)
       end
     end
   end
+  if StorageWeaponRules then TriggerEvent('ptech_pokit_core:applyGridSettings', added) end
   return added
 end
 

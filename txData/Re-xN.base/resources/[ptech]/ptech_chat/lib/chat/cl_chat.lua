@@ -3,7 +3,6 @@ local isRDR = not TerraingridActivate and true or false
 local chatInputActive = false
 local chatInputActivating = false
 local chatLoaded = false
-local pickerVisible = false
 local currentResourceName = GetCurrentResourceName()
 
 RegisterNetEvent('chatMessage')
@@ -18,8 +17,6 @@ RegisterNetEvent('chat:clear')
 
 -- internal events
 RegisterNetEvent('__cfx_internal:serverPrint')
-
-RegisterNetEvent('_chat:messageEntered')
 
 --deprecated, use chat:addMessage
 AddEventHandler('chatMessage', function(author, color, text)
@@ -135,29 +132,12 @@ RegisterNuiCallback('chatResult', function(data, cb)
 
   chatInputActive = false
   chatInputActivating = false
-  pickerVisible = false
   SetNuiFocus(false, false)
 
-  if not data.canceled then
-    if data.message:sub(1, 1) == '/' then
-      ExecuteCommand(data.message:sub(2))
-    else
-      local id = PlayerId()
-      local r, g, b = 0, 0x99, 255 --deprecated
-      TriggerServerEvent('_chat:messageEntered', GetPlayerName(id), { r, g, b }, data.message, data.mode)
-    end
+  if not data.canceled and data.message:match('^/[%w_.+%-]+%f[%s%z]') then
+    ExecuteCommand(data.message:sub(2))
   end
 
-  cb({ ok = true })
-end)
-
-RegisterNuiCallback('ptechItemPicker', function(data, cb)
-  local wasVisible = pickerVisible
-  pickerVisible = chatInputActive and type(data) == 'table' and data.visible == true
-  if pickerVisible ~= wasVisible and chatInputActive and not chatInputActivating then
-    SetNuiFocus(true, pickerVisible)
-  end
-  if pickerVisible and not wasVisible then TriggerEvent(currentResourceName .. ':openStandardChat') end
   cb({ ok = true })
 end)
 
@@ -232,7 +212,7 @@ RegisterNuiCallback('loaded', function(data, cb)
   refreshThemes()
 
   chatLoaded = true
-  TriggerEvent(currentResourceName .. ':openStandardChat')
+  TriggerEvent(currentResourceName .. ':standardChatLoaded')
   addSuggestion('/toggleChat', 'set Chat state', {
     { name = "state", help = "whenactive hidden visible" },
   })
@@ -302,7 +282,7 @@ Citizen.CreateThread(function()
 
     if chatInputActivating then
       if not IsControlPressed(0, input) then
-        SetNuiFocus(true, pickerVisible)
+        SetNuiFocus(true, false)
 
         chatInputActivating = false
       end

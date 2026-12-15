@@ -1,7 +1,7 @@
 return {
   pockit_magazine = {
     label = '予備マガジン',
-    description = '手に持っている銃に合わせ、所持している弾薬を詰める。',
+    description = '使用すると手に持っている対応武器をリロード。弾薬の補充は右クリックの「弾を詰める」から。',
     weight = 0,
     stack = false,
     close = false,

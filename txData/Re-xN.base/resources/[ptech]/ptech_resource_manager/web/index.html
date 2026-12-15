@@ -14,7 +14,6 @@
       <div class="brand" data-icon="map"></div><h1>Resource Manager</h1>
       <div id="counts"></div>
       <div class="grow"></div>
-<<<<<<< HEAD
       <div class="switch" id="display-mode" role="group" aria-label="表示形式" hidden>
         <button id="display-list" type="button" aria-pressed="true">一覧</button>
         <button id="display-shelf" type="button" aria-pressed="false">本棚</button>
@@ -26,19 +25,11 @@
     <nav id="shelf-nav" hidden>
       <button id="shelf-button" data-shelf-only data-icon="group"><span id="shelf-label">本棚一覧</span></button>
       <div class="switch" data-shelf-only>
-=======
-      <button id="refresh" data-icon="refresh">更新</button>
-      <button id="close" data-icon="close" aria-label="閉じる"></button>
-    </header>
-    <nav>
-      <div class="switch">
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
         <button id="all" class="active" data-icon="map">全体</button>
         <button id="focus" data-icon="focus">個別</button>
       </div>
       <label class="search" data-icon="search"><input id="search" type="search" placeholder="名前・作者・説明を検索" aria-label="検索"></label>
       <button id="filterButton" data-icon="filter">フィルター</button>
-<<<<<<< HEAD
       <select id="mode" data-shelf-only aria-label="一致しない本の扱い">
         <option value="deps">依存先を含む</option><option value="only">一致のみ</option><option value="fade">強調表示</option>
       </select>
@@ -83,18 +74,6 @@
           <div id="cards"></div>
           <div id="drop-target" hidden aria-hidden="true"></div>
         </div>
-=======
-      <select id="mode" aria-label="一致しないカードの扱い">
-        <option value="deps">依存先を含む</option><option value="only">一致のみ</option><option value="fade">強調表示</option>
-      </select>
-      <button id="groupsButton" data-icon="group">グループ</button>
-      <button id="arrange" data-icon="align">再整列</button>
-    </nav>
-    <div id="boot-error" role="alert" hidden></div>
-    <section id="workspace">
-      <div id="canvas">
-        <div id="world"><svg id="edges" xmlns="http://www.w3.org/2000/svg"></svg><div id="cards"></div></div>
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
         <div id="empty" hidden>該当するリソースがありません</div>
         <div id="context" class="float" hidden></div>
         <div id="zoom" class="float">
@@ -106,13 +85,8 @@
       <aside id="detail" hidden></aside>
     </section>
     <footer>
-<<<<<<< HEAD
       <span id="total" data-shelf-only></span><span id="status" role="status"></span><div class="grow"></div>
       <span class="hint" data-shelf-only>ホイールで上下移動　 ·　Ctrl＋ホイールでズーム　 ·　本を長押しして並べ替え</span>
-=======
-      <span id="total"></span><span id="status" role="status"></span><div class="grow"></div>
-      <span class="hint">左が依存先 → 右が利用側　 /　Ctrl＋クリックで複数選択</span>
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
     </footer>
     <section id="filters" class="popup" hidden>
       <div class="line"><h2>フィルター</h2><button id="reset">すべて解除</button></div>
@@ -136,7 +110,6 @@
         <div class="actions"><button type="button" id="groupCancel">キャンセル</button><button class="primary">保存</button></div>
       </form>
     </dialog>
-<<<<<<< HEAD
     <dialog id="shortcut-settings" aria-labelledby="shortcut-title">
       <form id="shortcut-form">
         <h2 id="shortcut-title">クイックアクセスキー</h2>
@@ -153,8 +126,6 @@
         </div>
       </form>
     </dialog>
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
     <dialog id="settings">
       <h2 id="settings-title"></h2>
       <p id="config-info"></p>

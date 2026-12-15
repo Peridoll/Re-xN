@@ -98,9 +98,10 @@ end
 function Weapon.Disarm(currentWeapon, noAnim)
 	if currentWeapon?.timer then
 		local magazine = PockitMagazines and currentWeapon.metadata.pockitMagazine
-		if magazine and not currentWeapon.pockitReloading and GetSelectedPedWeapon(cache.ped) == currentWeapon.hash then
+		if currentWeapon.ammo and not currentWeapon.throwable and not currentWeapon.pockitReloading
+			and GetSelectedPedWeapon(cache.ped) == currentWeapon.hash then
 			TriggerServerEvent('ox_inventory:updateWeapon', 'ammo',
-				GetAmmoInPedWeapon(cache.ped, currentWeapon.hash), false, nil, magazine.revision)
+				GetAmmoInPedWeapon(cache.ped, currentWeapon.hash), false, nil, magazine and magazine.revision)
 		end
 		currentWeapon.timer = nil
 

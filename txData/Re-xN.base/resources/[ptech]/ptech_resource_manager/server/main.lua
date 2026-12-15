@@ -65,6 +65,7 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 end)
 
 local graph = ResourceGraph
+local descriptions = ResourceDescriptions
 local history, failed, pending = {}, {}, {}
 local sequence, mutating = 0, false
 
@@ -75,6 +76,17 @@ local function record(player, name, action, ok)
   table.insert(log, 1, { time = os.time(), player = player, action = action, ok = ok })
   log[21] = nil
   print(('[ResourceManager] player=%s action=%s resource=%s success=%s'):format(player, action, name, ok))
+end
+
+local function descriptionFor(name)
+  local description = GetResourceMetadata(name, 'description', 0)
+  local fallback = descriptions[name]
+  if not fallback then return description end
+  local label = (description or ''):lower():gsub('[%s_%-]', '')
+  if label == '' or label == name:lower():gsub('[%s_%-]', '') then
+    return fallback
+  end
+  return description
 end
 
 local function listing(player)
@@ -92,9 +104,10 @@ local function listing(player)
     node.skipNext = row.skipNext == true
     node.hasConfig = config.hasSchema(name)
     node.failed = failed[name] == true
-    for _, key in ipairs({ 'version', 'author', 'description' }) do
+    for _, key in ipairs({ 'version', 'author' }) do
       node[key] = GetResourceMetadata(name, key, 0)
     end
+    node.description = descriptionFor(name)
     resources[#resources + 1] = node
   end
   return {
@@ -171,19 +184,13 @@ local function dispatch(player, action, data)
   return nil, '操作が無効です。'
 end
 
-<<<<<<< HEAD
 local function openForPlayer(player)
   if player == 0 or not can(player, 'view') then return end
   TriggerClientEvent(prefix .. 'open', player)
 end
 
 RegisterCommand('resource_manager', openForPlayer, false)
-=======
-RegisterCommand('resourcemanager', function(player)
-  if player == 0 or not can(player, 'view') then return end
-  TriggerClientEvent(prefix .. 'open', player)
-end, false)
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
+RegisterCommand('resourcemanager', openForPlayer, false)
 
 RegisterNetEvent(prefix .. 'request', function(id, action, data)
   local player = source

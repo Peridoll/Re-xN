@@ -6,7 +6,6 @@ const ResourceMap = (() => {
   const series = row => row.name.match(/^ptech_([^_]+)_/i)?.[1] || '';
   const own = row => row.name.startsWith('ptech_') || row.folder.split('/').includes('[ptech]');
   const fault = row => !!(row.failed || row.problem || row.cycle || row.missing || row.state === 'missing');
-<<<<<<< HEAD
   const shelf = Object.freeze({
     columns: 8, bookWidth: 130, bookHeight: 170,
     stepX: 148, stepY: 214, left: 26, top: 22
@@ -16,15 +15,6 @@ const ResourceMap = (() => {
     const map = new Map(rows.map(row => [row.name, {
       ...row, folder: String(row.folder || '').replaceAll('\\', '/').split('/').filter(Boolean).join('/'),
       dependencies: list(row.dependencies), dependents: []
-=======
-  const size = 164;
-  const step = 244;
-  const pitch = 192;
-
-  function index(rows) {
-    const map = new Map(rows.map(row => [row.name, {
-      ...row, folder: row.folder || '', dependencies: list(row.dependencies), dependents: []
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
     }]));
     const visited = new Set(), stack = new Map();
     function inspect(row) {
@@ -95,7 +85,6 @@ const ResourceMap = (() => {
     return groups;
   }
 
-<<<<<<< HEAD
   function folderContains(folder, candidate) {
     return folder === null || candidate === folder || (folder !== '' && candidate.startsWith(folder + '/'));
   }
@@ -124,27 +113,13 @@ const ResourceMap = (() => {
       const dependencies = closure(map, hits, 'dependencies');
       for (const name of dependencies) if (scope.has(name)) shown.add(name);
     }
-=======
-  function view(map, filters, mode, focus, selected, groups, folded) {
-    function family(name) {
-      return new Set([...closure(map, [name], 'dependencies'), ...closure(map, [name], 'dependents')]);
-    }
-    const scope = focus ? family(focus) : new Set(map.keys());
-    const related = selected ? family(selected) : new Set();
-    const hits = new Set([...scope].filter(key => match(map.get(key), filters)));
-    const shown = mode === 'fade' ? scope : mode === 'deps' ? closure(map, hits, 'dependencies') : hits;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
     const owners = new Map(), nodes = new Map();
     const expanded = focus || Object.values(filters).some(Boolean);
     // A resource appears once. Folded custom groups take precedence over folders.
     for (const group of groups) {
       if (expanded || !folded.has(group.id)) continue;
-<<<<<<< HEAD
       if (folder !== null && group.folder != null && folderContains(group.folder, folder)) continue;
       const members = group.members.filter(k => shown.has(k) && !owners.has(k));
-=======
-      const members = group.members.filter(k => !owners.has(k));
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
       for (const key of members) owners.set(key, group.id);
       if (members.length) nodes.set(group.id, { id: group.id, members, group: { ...group, members } });
     }
@@ -171,7 +146,6 @@ const ResourceMap = (() => {
     return { nodes, hits, scope };
   }
 
-<<<<<<< HEAD
   function position(slot) {
     return {
       slot,
@@ -242,45 +216,5 @@ const ResourceMap = (() => {
   }
 
   return { list, started, next, own, fault, series, index, view, groups, layout, shelf, shelfRows, position, slotAt, moveBook, folderContains, catalog };
-=======
-  // Lay out connected components separately. Put isolated resources in a compact grid.
-  function layout(nodes, saved = {}) {
-    const todo = new Set(nodes.keys()), single = [], positions = new Map();
-    let top = 0;
-    function place(id, x, y) {
-      const p = Object.hasOwn(saved, id) && saved[id];
-      positions.set(id, Number.isFinite(p?.x) && Number.isFinite(p?.y) ? p : { x, y });
-    }
-    for (const id of todo) {
-      const component = new Set([id]);
-      for (const key of component) {
-        const n = nodes.get(key);
-        todo.delete(key);
-        for (const next of [...n.deps, ...n.children]) component.add(next);
-      }
-      if (component.size === 1) { single.push(id); continue; }
-      const levels = new Map(), visiting = new Set(), layers = [];
-      function depth(key) {
-        if (levels.has(key)) return levels.get(key);
-        if (visiting.has(key)) return -1;
-        visiting.add(key);
-        let d = 0;
-        for (const dep of nodes.get(key).deps) d = Math.max(d, depth(dep) + 1);
-        visiting.delete(key);
-        levels.set(key, d);
-        return d;
-      }
-      for (const key of component) (layers[depth(key)] ||= []).push(key);
-      const height = Math.max(...layers.map(layer => layer.length));
-      layers.forEach((layer, col) => {
-        layer.forEach((key, i) => place(key, col * step, top + ((height - layer.length) / 2 + i) * pitch));
-      });
-      top += height * pitch + 44;
-    }
-    single.forEach((key, i) => place(key, i % 5 * pitch, top + Math.floor(i / 5) * pitch));
-    return positions;
-  }
-  return { list, started, next, own, fault, series, size, index, view, groups, layout };
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 })();
 if (typeof module !== 'undefined') module.exports = ResourceMap;

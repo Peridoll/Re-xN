@@ -242,6 +242,10 @@ function Items.Metadata(inv, item, metadata, count)
 		end
 	end
 
+  if PockitMagazines and item.ammo and not metadata.label then
+    local ammoLabel = PockitMagazines.ammoLabel(metadata.type)
+    if ammoLabel then metadata.label = ('%s / %s'):format(item.label, ammoLabel) end
+  end
 	if PockitMagazines and item.weapon then PockitMagazines.migrate(item, metadata) end
 	return metadata, count
 end
@@ -304,6 +308,14 @@ function Items.CheckMetadata(metadata, item, name, ostime)
 	return metadata, migrated
 end
 
+function Items.RecordWeaponShots(item, metadata, rounds)
+  if rounds <= 0 then return end
+
+  local shots = math.max(0, math.tointeger(metadata.pockitShotsFired) or 0)
+  metadata.pockitShotsFired = shots + rounds
+  metadata.durability = math.max(0, (metadata.durability or 100) - item.durability * rounds)
+end
+
 ---Update item durability, and call `Inventory.RemoveItem` if it was removed from decay.
 ---@param inv OxInventory
 ---@param slot SlotWithItem
@@ -322,7 +334,7 @@ function Items.UpdateDurability(inv, slot, item, value, ostime)
         durability = 0
     end
 
-    if item.decay and durability == 0 then
+    if item.decay and durability == 0 and (not item.weapon or item.throwable) then
         return Inventory.RemoveItem(inv, slot.name, slot.count, nil, slot.slot)
     end
 

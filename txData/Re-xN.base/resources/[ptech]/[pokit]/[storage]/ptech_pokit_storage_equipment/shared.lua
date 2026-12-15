@@ -7,6 +7,9 @@ function Equipment.accepts(id, item, entry, isContainer)
   local slot = Equipment.byId[id]
   if not slot or not item or not entry then return false end
   if slot.kind == 'hand' then return item.weapon == true end
+  if slot.kind == 'magazine' then
+    return PockitMagazines and PockitMagazines.isMagazine(item.name) and entry.count == 1 and not isContainer
+  end
   if slot.kind == 'pouch' then
     return isContainer and type(entry.metadata.container) == 'string' and
       (settings.pouchItems[item.name] == true or item.equipmentSlot == 'pouch')

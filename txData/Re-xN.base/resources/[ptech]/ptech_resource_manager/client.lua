@@ -4,7 +4,6 @@ local pending = {}
 local requestId = 0
 local opened = false
 
-<<<<<<< HEAD
 local shortcutStorage = 'resource_manager:quick_access:v1'
 local shortcutAvailable = type(IsRawKeyDown) == 'function'
 local shortcutKeys, keysByCode = {}, {}
@@ -100,8 +99,6 @@ if shortcutAvailable then
   end)
 end
 
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 local function close()
   opened = false
   SetNuiFocus(false, false)
@@ -112,14 +109,10 @@ RegisterNetEvent(prefix .. 'open', function()
   if source ~= 65535 then return end
   opened = true
   SetNuiFocus(true, true)
-<<<<<<< HEAD
   SendNUIMessage({
     type = 'open',
     shortcut = { key = shortcutKey, keys = keysByCode, available = shortcutAvailable }
   })
-=======
-  SendNUIMessage({ type = 'open' })
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 end)
 
 RegisterNetEvent(prefix .. 'reply', function(id, result)
@@ -136,7 +129,6 @@ RegisterNUICallback('close', function(_, callback)
   callback({ ok = true })
 end)
 
-<<<<<<< HEAD
 RegisterNUICallback('saveShortcut', function(data, callback)
   if not opened then
     callback({ ok = false, error = '画面を開き直してください。' })
@@ -165,8 +157,6 @@ RegisterNUICallback('saveShortcut', function(data, callback)
   callback({ ok = true, key = shortcutKey })
 end)
 
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 RegisterNUICallback('request', function(data, callback)
   if not opened then
     callback({ ok = false, error = '画面を開き直してください。' })

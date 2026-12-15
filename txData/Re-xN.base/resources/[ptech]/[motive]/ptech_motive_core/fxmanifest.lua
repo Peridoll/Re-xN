@@ -2,7 +2,10 @@ fx_version 'cerulean'
 game 'gta5'
 
 description 'Motive vehicle ownership and persistence engine'
-version '0.1.0'
+-- Qbox consumers check the provided resource version by its legacy name.
+version '1.4.2'
+motive_version '0.1.1'
+provide 'qbx_vehicles'
 
 server_only 'yes'
 lua54 'yes'

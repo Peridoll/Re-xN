@@ -77,7 +77,7 @@ const quantityStyles = `
   display: grid;
   gap: 0.25rem;
   min-width: 0;
-  color: #bdcfca;
+  color: var(--pokit-theme-text, #c1c2c5);
   font-size: 0.76rem;
   font-weight: 600;
 }
@@ -101,10 +101,10 @@ const quantityStyles = `
   min-width: 0;
   min-height: 1.7rem;
   padding: 0.15rem;
-  border: 1px solid #58796f;
-  border-radius: 3px;
-  color: #e4eee9;
-  background: #182727;
+  border: 1px inset var(--pokit-theme-border, #0003);
+  border-radius: 4px;
+  color: var(--pokit-theme-text-strong, #fff);
+  background: var(--pokit-theme-slot, #0c0c0c66);
   font: inherit;
   font-size: 0.73rem;
   font-weight: 600;
@@ -118,29 +118,27 @@ const quantityStyles = `
 }
 
 .pokit-quantity-button:hover:not(:disabled) {
-  border-color: #85e5d1;
-  background: #29413d;
+  background: var(--pokit-theme-control-hover, #0c0c0ccc);
 }
 
 .pokit-quantity-button:focus-visible {
-  outline: 2px solid #85e5d1;
+  outline: 2px solid var(--pokit-theme-focus, #fff6);
   outline-offset: 1px;
 }
 
 .pokit-quantity-all[aria-pressed="true"] {
-  border-color: #85e5d1;
-  color: #0d2924;
-  background: #85e5d1;
+  border-color: var(--pokit-theme-focus, #fff6);
+  background: var(--pokit-theme-menu, #22232c);
 }
 
-.pokit-quantity-all[aria-pressed="true"]:hover { background: #a2f3e2; }
+.pokit-quantity-all[aria-pressed="true"]:hover { background: var(--pokit-theme-menu-hover, #33343f); }
 `;
 
 const walletComponents = `
 function pokitWalletBalances(items) {
   const wallet = {};
   for (const item of Object.values(items)) {
-    if (item?.slot === -1 || item?.slot === -2) wallet[item.slot] = item;
+    if (item?.slot === -1) wallet[item.slot] = item;
   }
   return wallet;
 }
@@ -189,7 +187,6 @@ function PokitWallet({ balances }) {
     className: "pokit-wallet", role: "group", "aria-label": "財布",
     children: [
       z.jsx(PokitWalletSlot, { slot: -1, name: "money", label: "現金", item: balances?.[-1] }),
-      z.jsx(PokitWalletSlot, { slot: -2, name: "black_money", label: "ダーティ", item: balances?.[-2] }),
     ],
   });
 }
@@ -198,8 +195,6 @@ function PokitWallet({ balances }) {
 const walletStyles = `
 .pokit-wallet {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
   margin-bottom: 0.55rem;
 }
 .pokit-wallet-slot {
@@ -208,16 +203,19 @@ const walletStyles = `
   gap: 0.4rem;
   min-width: 0;
   padding: 0.25rem 0.4rem;
-  border: 1px solid #52706a;
-  border-radius: 3px;
-  color: #e4eee9;
-  background: #182727;
+  border: 1px inset var(--pokit-theme-border, #0003);
+  border-radius: 2.5%;
+  color: var(--pokit-theme-text-strong, #fff);
+  background: var(--pokit-theme-slot, #0c0c0c66);
 }
 .pokit-wallet-slot img { width: clamp(1rem, 3vh, 1.8rem); height: auto; flex: none; }
 .pokit-wallet-balance { display: grid; min-width: 0; gap: 0.1rem; }
-.pokit-wallet-balance span { color: #bdcfca; font-size: 0.68rem; }
+.pokit-wallet-balance span { color: var(--pokit-theme-text, #c1c2c5); font-size: 0.68rem; }
 .pokit-wallet-balance strong { font-size: 0.86rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.pokit-wallet-target { border-color: #85e5d1; background: #294643; }
+.pokit-wallet-target {
+  border-color: var(--pokit-theme-focus, #fff6);
+  background: var(--pokit-theme-control-hover, #0c0c0ccc);
+}
 `;
 
 const walletPatches = [
@@ -232,7 +230,7 @@ const walletPatches = [
   {
     before: 't.item.durability=kl(t.item.metadata,n),r.items[t.item.slot-1]=t.item',
     after: `if (t.item.slot === -1 || t.item.slot === -2) {
-      if (r === e.leftInventory) {
+      if (r === e.leftInventory && t.item.slot === -1) {
         r.wallet ??= {};
         if (t.item.name) r.wallet[t.item.slot] = t.item;
         else delete r.wallet[t.item.slot];
@@ -260,9 +258,45 @@ const walletPatches = [
   },
 ];
 
+const gridItemArt = `
+function PokitGridItemName({ art, label }) {
+  const glyphWidth = Array.from(label).reduce((total, glyph) => total + (glyph.codePointAt(0) > 255 ? 1 : 0.63), 0);
+  return z.jsx("span", { className: "pokit-grid-item-face", "aria-hidden": true, style: {
+    ...art.face,
+    "--pokit-grid-name-angle": art.angle + "deg",
+    "--pokit-grid-name-width": art.textWidth + "cqw",
+    "--pokit-grid-name-size": (art.textWidth / Math.max(2, glyphWidth)) + "cqw",
+  }, children: z.jsx("span", { className: "pokit-grid-item-name", children: label }) });
+}
+
+function PokitGridItemDurability({ art, durability }) {
+  const ring = x.useRef(null);
+  x.useLayoutEffect(() => {
+    const canvas = ring.current;
+    if (!canvas) return;
+    const redraw = () => window.pokitGrid?.drawDurability?.(canvas, art.outline, durability);
+    redraw();
+    const observer = new ResizeObserver(redraw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [art, durability]);
+
+  return z.jsx("canvas", {
+    ref: ring, className: "pokit-grid-item-durability", role: "img",
+    "aria-label": "耐久値 " + Math.round(Math.max(0, Math.min(100, durability))) + "%",
+  });
+}
+`;
+
 const gridLayoutHooks = `
   const [pokitGrid, setPokitGrid] = x.useState(() => window.pokitGrid);
   const [pokitLayout, setPokitLayout] = x.useState(null);
+  const [pokitLayoutRevision, setPokitLayoutRevision] = x.useState(0);
+  eu("pockitGrid:groupPlaced", () => setPokitLayoutRevision(revision => revision + 1));
+  eu("pockitGrid:settingsChanged", () => setPokitLayoutRevision(revision => revision + 1));
+  eu("pockitGrid:layoutSaved", () => setPokitLayoutRevision(revision => revision + 1));
+  const [pokitSearch, setPokitSearch] = x.useState(() => Boolean(window.pokitInventorySearchActive));
+  eu("pockitStorageWindow:search", setPokitSearch);
   const itemAmount = $l(state => state.inventory.itemAmount);
   const shiftPressed = $l(state => state.inventory.shiftPressed);
   const moveOptions = x.useMemo(() => ({ itemAmount, shiftPressed }), [itemAmount, shiftPressed]);
@@ -276,7 +310,7 @@ const gridLayoutHooks = `
       if (active) setPokitLayout({ board, key: layoutKey, value, items: e.items });
     });
     return () => { active = false; };
-  }, [layoutKey, pokitGrid]);
+  }, [layoutKey, pokitGrid, pokitLayoutRevision]);
   const packed = board && pokitLayout?.board === board ? pokitLayout.value : null;
   // Keep positions and their corresponding items together while the new layout loads.
   const gridPending = packed && pokitLayout.key !== layoutKey;
@@ -322,6 +356,14 @@ const patches = {
   "assets/index.js": [
     ...quantityPatches,
     {
+      before: 'if(t?.image)return`${gl}/${t.image}.png`}let n=t?e.name:e,r=hl[n];',
+      after: 'if(t?.image)return`${gl}/${t.image}.png`;const clothingImage=window.pokitClothingImage?.(e);if(clothingImage)return clothingImage}let n=t?e.name:e,r=hl[n];',
+    },
+    {
+      "before": "e.items.slice(0,(n+1)*jh).map",
+      "after": "e.items.slice(0,pokitSearch ? e.items.length : (n+1)*jh).map"
+    },
+    {
       "before": "nventoryType:n,inventoryGroups:r},i)=>{let a=rr(),o=Ql(),s=(0,x.",
       "after": `nventoryType:n,inventoryGroups:r,pokitPlacement,pokitMoveOptions},i)=>{
   const pokitNode = x.useRef(null);
@@ -343,8 +385,26 @@ const patches = {
       "after": "pokitMoveCount(a.count,r.type,n)"
     },
     {
+      "before": "let s=t?i.items[t.item.slot-1]:Dl(a,o,i.items);",
+      "after": `if (!t && window.pokitGrid?.quickMove?.(r, i, a, pokitMoveCount(a.count,r.type,n),
+    slot => o.stack && El(a, slot), async (slot, count, merge) => {
+      const result = await Sl("swapItems", {
+        fromSlot: a.slot, toSlot: slot, fromType: r.type, toType: i.type,
+        fromId: r.id, toId: i.id, count, name: a.name, pokitQuick: true, merge,
+      });
+      if (typeof result?.weight === "number") Zl.dispatch(Vl(result.weight));
+      return result?.moved;
+    })) return;
+  let s=t?i.items[t.item.slot-1]:Dl(a,o,i.items);`
+    },
+    {
+      "before": "item:()=>Tl(e,n!==Ma.SHOP)?{inventory:n,",
+      "after": "item:()=>Tl(e,n!==Ma.SHOP)?(window.pokitGrid?.beginDrag?.(),{inventory:n,"
+    },
+    {
       "before": "item:{name:e.name,slot:e.slot},image:e?.name&&`url(${Ml(e)||`none`}`}:null,canDrag:c}),[n,e]),[{isOver:d},f]=yr(()=>({accept:`SLOT`,collect:e=>({isOver:e.isOver()}),drop:t=>{switch(o(Gl()),t.inventory)",
-      "after": `item:{name:e.name,slot:e.slot},pokitPlacement,pokitCount:e.count,image:e?.name&&\`url(\${Ml(e)||\`none\`}\`}:null,canDrag:c}),[n,e,pokitPlacement]),[{isOver:d,pokitDrag},f]=yr(()=>({accept:\`SLOT\`,
+      "after": `item:{name:e.name,slot:e.slot},pokitPlacement,pokitCount:e.count,image:e?.name&&\`url(\${Ml(e)||\`none\`}\`}):null,
+  end:()=>window.pokitGrid?.endDrag?.(),canDrag:c}),[n,e,pokitPlacement]),[{isOver:d,pokitDrag},f]=yr(()=>({accept:\`SLOT\`,
   collect: monitor => {
     const isOver = monitor.isOver();
     const pokitDrag = pokitPlacement?.empty && isOver && monitor.canDrop() ? monitor.getItem() : null;
@@ -352,7 +412,15 @@ const patches = {
   },
   drop:(t,monitor)=>{
     const anchor = pokitAnchorAt(pokitPlacement, t.pokitPlacement, monitor, pokitNode.current);
-    window.pokitGrid?.rememberDrop?.(pokitPlacement, t.item.name, anchor);
+    const grid = window.pokitGrid;
+    let placement = anchor;
+    if (pokitPlacement?.empty && t.pokitPlacement && grid?.dropAnchor) {
+      const inventory = Zl.getState().inventory;
+      const whole = pokitMoveCount(t.pokitCount, t.inventory, inventory) === t.pokitCount;
+      placement = grid.dropAnchor(pokitPlacement, t.pokitPlacement, whole, anchor);
+      if (!placement) return;
+    }
+    grid?.rememberDrop?.(pokitPlacement, t.item.name, placement);
     switch(o(Gl()),t.inventory)`
     },
     {
@@ -382,6 +450,15 @@ const patches = {
       "before": "),(0,z.jsx)(`div`,{ref:Wf([e=>{e&&u(f(e))},i]),onContextMenu:",
       "after": `);
   const slotEvents = {
+    "data-pokit-slot": e.slot,
+    "data-pokit-name": e.name,
+    "data-pokit-item-image": e.name ? Ml(e) : undefined,
+    "data-pokit-count": e.count,
+    "data-pokit-label": e.metadata?.label || hl[e.name]?.label || e.label,
+    "data-pokit-stack": e.stack,
+    "data-pokit-board": pokitPlacement?.board,
+    "data-pokit-x": pokitPlacement?.x,
+    "data-pokit-y": pokitPlacement?.y,
     ref: Wf([node => {
       pokitNode.current = node;
       if (node) u(f(node));
@@ -389,10 +466,26 @@ const patches = {
     onContextMenu:`
     },
     {
+      "before": "onClick:t=>{o(Gl()),s.current&&clearTimeout(s.current),t.ctrlKey&&Tl(e)&&n!==`shop`&&n!==`crafting`?wh({item:e,inventory:n}):t.altKey&&Tl(e)",
+      "after": `onClick:event=>{
+      o(Gl());
+      if (s.current) clearTimeout(s.current);
+      if (event.ctrlKey && Tl(e) && n !== "shop" && n !== "crafting") {
+        const { inventory } = Zl.getState();
+        if (n === "player" && t === inventory.leftInventory.id &&
+            window.pokitLibraryQuickRemove?.(e, pokitMoveCount(e.count, n, inventory))) return;
+        wh({ item: e, inventory: n });
+        return;
+      }
+      event.altKey&&Tl(e)`
+    },
+    {
       "before": "&n===`player`&&tu(e)},className:`inventory-slot`,style:{filter:!Cl(e,{type:n,groups:r})|",
-      "after": `&n===\`player\`&&tu(e)},
+      "after": `&n===\`player\`&&tu(e);
+    },
   };
-  const visual = z.jsx("div", {
+  const pokitArt = pokitPlacement && !pokitPlacement.empty && e.name && window.pokitGrid?.itemDecoration?.(pokitPlacement);
+  const visualProps = {
     ...(!pokitPlacement ? slotEvents : null),
     className:pokitPlacement ? ["inventory-slot",pokitPlacement.empty ? "pokit-grid-empty" : "pokit-grid-item",pokitPlacement.narrow ? "pokit-grid-narrow" : "",pokitPreview ? "pokit-grid-preview" : ""].join(" ") : \`inventory-slot\`,
     "data-pockit-player-slot":n===\`player\`&&t===Zl.getState().inventory.leftInventory.id&&Tl(e)?e.slot:void 0,
@@ -400,19 +493,61 @@ const patches = {
     style:{clipPath:pokitPlacement?.style.clipPath,...pokitPreview,filter:!Cl(e,{type:n,groups:r})|`
     },
     {
-      "before": "border:d?`1px dashed rgba(255,255,255,0.4)`:``},children:Tl(e)",
-      "after": "border:d&&!pokitPreview?`1px dashed rgba(255,255,255,0.4)`:``},children:Tl(e)"
+      "before": "backgroundImage:`url(${e?.name?Ml(e):`none`}`,border:d?`1px dashed rgba(255,255,255,0.4)`:``},children:Tl(e)",
+      "after": `backgroundImage:pokitArt?undefined:\`url(\${e?.name?Ml(e):\`none\`}\`,border:d&&!pokitPreview?\`1px dashed rgba(255,255,255,0.4)\`:\`\`},
+  };
+  const itemContent = Tl(e)`
+    },
+    {
+      "before": "n!==`shop`&&e?.durability!==void 0&&(0,z.jsx)(Wm,{percent:e.durability,durability:!0}),n===`shop`",
+      "after": "!pokitArt&&n!==`shop`&&e?.durability!==void 0&&(0,z.jsx)(Wm,{percent:e.durability,durability:!0}),n===`shop`"
+    },
+    {
+      "before": "e.price.toLocaleString(`en-us`)]})})})}),(0,z.jsx)(`div`,{className:`inventory-slot-label-box`",
+      "after": "e.price.toLocaleString(`en-us`)]})})})}),!pokitArt&&(0,z.jsx)(`div`,{className:`inventory-slot-label-box`"
     },
     {
       "before": "hl[e.name]?.label||e.name})})]})]})})}));function Ah(",
-      "after": `hl[e.name]?.label||e.name})})]})]})});
-  return pokitPlacement ? z.jsx("div", {
+      "after": `hl[e.name]?.label||e.name})})]})]});
+  if (!pokitArt) {
+    const visual = z.jsx("div", { ...visualProps, children: itemContent });
+    return pokitPlacement ? z.jsx("div", {
+      ...slotEvents, className: "pokit-grid-hitbox", style: pokitPlacement.style, children: visual,
+    }) : visual;
+  }
+  const { clipPath, ...position } = pokitPlacement.style;
+  const { filter, opacity, border, ...contentStyle } = visualProps.style;
+  const { "data-pockit-equipped": equipped, ...contentProps } = visualProps;
+  const image = slotEvents["data-pokit-item-image"];
+  return z.jsxs("div", {
     ...slotEvents,
-    className: "pokit-grid-hitbox",
-    style: pokitPlacement.style,
-    children: visual,
-  }) : visual;
-}));function Ah(`
+    className: "pokit-grid-hitbox pokit-grid-hitbox-with-image",
+    "data-pockit-equipped": equipped,
+    style: { ...position, filter, opacity },
+    children: [
+      z.jsx("div", {
+        className: "inventory-slot pokit-grid-item pokit-grid-item-background",
+        style: { clipPath, border },
+        "aria-hidden": true,
+        children: z.jsx(PokitGridItemName, { art: pokitArt, label: slotEvents["data-pokit-label"] || e.name }),
+      }),
+      image && z.jsx("img", { className: "pokit-grid-item-image", src: image, alt: "", draggable: false }),
+      z.jsx("div", {
+        className: "pokit-grid-interaction",
+        style: { clipPath },
+        children: z.jsxs("div", {
+          ...contentProps,
+          className: contentProps.className + " pokit-grid-item-content",
+          style: contentStyle,
+          children: [
+            Number.isFinite(e.durability) && z.jsx(PokitGridItemDurability, { art: pokitArt, durability: e.durability }),
+            itemContent,
+          ],
+        }),
+      }),
+    ],
+  });
+}));${gridItemArt}function Ah(`
     },
     {
       "before": "5}),s=$l(e=>e.inventory.isBusy);return(0,x.useEffect)(()=>{o&&o.",
@@ -433,9 +568,48 @@ const patches = {
   ]
 };
 
+const destinationPatches = [
+  {
+    before: 'const pokitNode = x.useRef(null);',
+    after: 'const pokitNode = x.useRef(null);\n  const pokitInventoryId = t;',
+  },
+  {
+    before: '{inventory:n,item:{name:e.name,slot:e.slot},pokitPlacement,pokitCount:e.count',
+    after: '{inventory:n,pokitInventoryId,item:{name:e.name,slot:e.slot},pokitPlacement,pokitCount:e.count',
+  },
+  {
+    before: 'default:wh(t,{inventory:n,item:{slot:e.slot}})',
+    after: 'default:wh(t,{inventory:n,pokitInventoryId,item:{slot:e.slot}})',
+  },
+  {
+    before: 'a=r.items[e.item.slot-1],o=hl[a.name];if(o===void 0)',
+    after: `a=r.items[e.item.slot-1];
+  if (!a?.name || (e.pokitInventoryId !== undefined && e.pokitInventoryId !== r.id) ||
+      (t?.pokitInventoryId !== undefined && t.pokitInventoryId !== i.id)) return;
+  const o = hl[a.name];
+  if(o===void 0)`,
+  },
+  {
+    before: 'l={fromSlot:a,toSlot:s,fromType:r.type,toType:i.type,count:c};',
+    after: 'l={fromSlot:a,toSlot:s,fromType:r.type,toType:i.type,fromId:r.id,toId:i.id,count:c};',
+  },
+  {
+    before: 'fromSlot: dragged.item.slot, toSlot: slot, fromType, toType: "player", count,',
+    after: 'fromSlot: dragged.item.slot, toSlot: slot, fromType, toType: "player", fromId: dragged.pokitInventoryId, count,',
+  },
+  {
+    before: 'e.shiftPressed=!1,e.isBusy=!1},moveSlots:',
+    after: 'e.shiftPressed=!1,e.isBusy=!1,t.payload.pokitWindowSwitch&&(e.history=void 0)},moveSlots:',
+  },
+  {
+    before: 'e.rightInventory:e.leftInventory;if (t.item.slot === -1',
+    after: 'e.rightInventory:e.leftInventory;if (r === e.rightInventory && t.inventory !== r.id) return;\n    if (t.item.slot === -1',
+  },
+];
+
 const updated = Object.entries(patches).map(([file, entries]) => {
   let content = fs.readFileSync(path.join(stockBuild, file), 'utf8').replace(/\r\n/g, '\n');
-  for (const { before, after } of file === 'assets/index.js' ? [...entries, ...walletPatches] : entries) {
+  for (const { before, after } of file === 'assets/index.js' ? [...entries, ...walletPatches, ...destinationPatches] : entries) {
     if (content.split(before).length !== 2) {
       throw new Error(`Unexpected ox_inventory build in ${file} near ${before.slice(0, 90)}`);
     }

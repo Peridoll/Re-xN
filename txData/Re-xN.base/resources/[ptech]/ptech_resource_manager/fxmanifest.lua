@@ -8,6 +8,7 @@ server_scripts {
   'server/startup.lua',
   'server/config.lua',
   'server/graph.lua',
+  'server/descriptions.lua',
   'server/main.lua'
 }
 client_script 'client.lua'

@@ -88,14 +88,24 @@ local function mergeWeapons(result, data, location)
 end
 
 function Definitions.collect(baseItems, baseWeapons)
-  local result = { items = {}, weaponStorage = { weapons = {} } }
   local owners = { cash = 'ox_inventory' }
+  local result = { items = {}, owners = owners, catalogs = {}, weaponStorage = { weapons = {} } }
   for name in pairs(baseItems) do owners[name:lower()] = 'ox_inventory' end
   for _, entries in pairs(baseWeapons) do
     for name in pairs(entries) do owners[name:lower()] = 'ox_inventory' end
   end
 
   for _, owner in ipairs(registeredFiles()) do
+    local catalogPath = GetResourceMetadata(owner, 'pockit_catalog', 0)
+    if catalogPath and catalogPath ~= '' then
+      local ok, catalog = pcall(read, owner, catalogPath)
+      if ok then
+        result.catalogs[owner] = catalog
+      else
+        report(('%s/%s'):format(owner, catalogPath), catalog)
+      end
+    end
+
     for index = 0, GetNumResourceMetadata(owner, metadataKey) - 1 do
       local path = GetResourceMetadata(owner, metadataKey, index)
       local location = ('%s/%s'):format(owner, path or '?')

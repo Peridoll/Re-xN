@@ -9,8 +9,8 @@ return {
     weapons = {
       WEAPON_PISTOL = { width = 2, height = 2, weight = 1130, maxStack = 1 },
       WEAPON_CARBINERIFLE = {
-        width = 5, height = 2, maxStack = 1,
-        shape = { '#####', '.##..' },
+        width = 3, height = 2, maxStack = 1,
+        shape = { '###', '.##' },
       },
     },
   },

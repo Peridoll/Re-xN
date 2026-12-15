@@ -4,6 +4,7 @@ description 'Pokit weapon catalogue and detachable magazines'
 
 pockit_items 'config/weapons.lua'
 pockit_items 'config/items.lua'
+pockit_catalog 'config/catalog.lua'
 
 files {
   'data/weapons.lua',

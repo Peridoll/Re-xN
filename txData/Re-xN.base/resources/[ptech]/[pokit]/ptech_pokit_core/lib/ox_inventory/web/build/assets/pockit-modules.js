@@ -5,6 +5,22 @@
   let inventoryOpen = false;
   let quickMoveHeld = false;
   let quickMoveReport = Promise.resolve();
+  let clothingImages = {};
+
+  window.pokitClothingImage = (entry) => {
+    if (entry?.name !== "pokit_clothing") return;
+    const piece = entry.metadata?.pokitClothing;
+    if (piece?.slot === "legs") return clothingImages.pants;
+    if (piece?.slot !== "torso" || !Array.isArray(piece.variations)) return;
+
+    let hasInner = false;
+    for (const variation of piece.variations) {
+      if (variation?.kind !== "component") continue;
+      if (variation.id === 11) return;
+      if (variation.id === 8) hasInner = true;
+    }
+    if (hasInner) return clothingImages.inner;
+  };
 
   function setQuickMoveHeld(held) {
     if (!resourceName || quickMoveHeld === held) return;
@@ -50,6 +66,7 @@
 
   const loaded = new Set();
   window.addEventListener("message", ({ data }) => {
+    if (data?.action === "init") clothingImages = data.data?.clothingImages || {};
     if (data?.action === "setupInventory") inventoryOpen = true;
     if (data?.action === "closeInventory") {
       inventoryOpen = false;

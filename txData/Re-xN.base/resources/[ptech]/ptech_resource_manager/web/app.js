@@ -1,9 +1,6 @@
 'use strict';
 const R = ResourceMap;
-<<<<<<< HEAD
 const covers = ['#294f53', '#5e3844', '#6b4931', '#394e70', '#4b465d', '#535b39'];
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 const byId = id => document.getElementById(id);
 const manager = byId('manager');
 const canvas = byId('canvas');
@@ -11,10 +8,7 @@ const world = byId('world');
 const detail = byId('detail');
 const settings = byId('settings');
 const search = byId('search');
-<<<<<<< HEAD
 const listScroll = byId('list-scroll');
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 const picked = new Set();
 const paths = {
   map: 'M3 3h7v7H3z M14 14h7v7h-7z M6.5 10v7.5H14 M14 3h7v7h-7z M10 6.5h4',
@@ -24,10 +18,7 @@ const paths = {
   fit: 'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6M8 8h8v8H8z',
   filter: 'M3 6h18M6 12h12M10 18h4',
   group: 'M2 5h8l2 3h10v12H2z',
-<<<<<<< HEAD
   chevron: 'M9 6l6 6-6 6',
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',
   align: 'M4 3v18M8 5h13v5H8zM8 14h9v5H8z',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
@@ -151,18 +142,11 @@ function setting(operation, names) {
   }, setListing, labels[operation] + ' を保存しました。');
 }
 function loadPrefs() {
-<<<<<<< HEAD
   const resource = GetParentResourceName();
   key = resource + ':shelves:v1';
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(resource + ':map:v1')); } catch {}
   prefs = { custom: R.list(saved?.custom), shelfSlots: saved?.shelfSlots || {}, folded: saved?.folded };
-=======
-  key = GetParentResourceName() + ':map:v1';
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-  prefs = { custom: R.list(saved?.custom), positions: saved?.positions || {}, folded: saved?.folded };
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   folded = new Set(R.list(prefs.folded));
 }
 function savePrefs() {
@@ -170,7 +154,6 @@ function savePrefs() {
   try { localStorage.setItem(key, JSON.stringify(prefs)); }
   catch { statusText('配置を端末に保存できませんでした。', true); }
 }
-<<<<<<< HEAD
 const allShelves = ':all';
 let shelf = null, shelfChoices = new Map(), pickingShelf = true, viewSaveTimer;
 const bookshelfEnabled = false;
@@ -334,14 +317,11 @@ function toggleShelfPicker(open) {
   if (!open) render();
   scheduleViewSave();
 }
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 function setListing(result) {
   const first = !listing.resources;
   hidePopup();
   listing = result;
   map = R.index(R.list(result.resources));
-<<<<<<< HEAD
   const rows = [...map.values()];
   shelfChoices = countShelves(rows);
   const restored = first && restoreView();
@@ -359,21 +339,11 @@ function setListing(result) {
   if (!map.has(focus)) focus = null;
   for (const name of picked) if (!map.has(name)) picked.delete(name);
   groups = bookshelfEnabled ? R.groups(map, prefs.custom) : [];
-=======
-  if (!map.has(selected)) selected = null;
-  if (!map.has(focus)) focus = null;
-  for (const name of picked) if (!map.has(name)) picked.delete(name);
-  groups = R.groups(map, prefs.custom);
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   if (first && !prefs.folded) {
     for (const g of groups) if (!g.custom && g.members.length >= 10 && g.members.every(n => map.get(n).folder === g.folder)) folded.add(g.id);
   }
   byId('boot-error').textContent = result.startupError || '';
   byId('boot-error').hidden = !result.startupError;
-<<<<<<< HEAD
-=======
-  const rows = [...map.values()];
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   const running = rows.filter(R.started).length;
   byId('counts').replaceChildren(
     element('span', 'badge on', `稼働 ${running}`),
@@ -381,17 +351,12 @@ function setListing(result) {
     element('span', 'badge fail', `要確認 ${rows.filter(R.fault).length}`)
   );
   buildFilters(rows);
-<<<<<<< HEAD
   showShelfScreen();
   showDetail();
   if (pickingShelf) {
     showShelfChoices();
     scheduleViewSave();
   } else render(first && !restored);
-=======
-  render(first);
-  showDetail();
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 }
 function buildFilters(rows) {
   const folders = new Set(), series = new Set();
@@ -475,10 +440,7 @@ function quickMenu(names, title, anchor) {
 function showDetail() {
   const row = map.get(selected);
   detail.hidden = !row;
-<<<<<<< HEAD
   byId('workspace').classList.toggle('with-detail', !!row);
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   detail.replaceChildren();
   if (!row) return;
   const name = row.name;
@@ -492,17 +454,12 @@ function showDetail() {
     info('ロック', row.fixed ? '固定' : row.locked ? 'ON' : 'OFF'),
     info('次回起動', row.skipNext ? '今回のみスキップ予定' : row.autoStart ? 'ON' : 'OFF'));
   if (R.fault(row)) detail.append(element('div', 'error', row.problem || (row.cycle ? '循環依存あり' : row.missing ? '依存不足' : '操作失敗')));
-<<<<<<< HEAD
   detail.append(line(button(displayMode === 'list' ? '関連リソース' : '個別マップ', () => enterFocus(name), false, 'primary'),
     button('簡易設定', el => quickMenu([name], name, el), false, 'gear', 'gear')));
   if (displayMode === 'list') {
     detail.append(line(button('再起動', () => runtime('restart', [name]),
       !listing.canOperate || row.fixed || row.locked || !R.started(row))));
   }
-=======
-  detail.append(line(button('個別マップ', () => enterFocus(name), false, 'primary'),
-    button('簡易設定', el => quickMenu([name], name, el), false, 'gear', 'gear')));
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   for (const [title, names] of [['依存先', row.dependencies], ['依存元', row.dependents]]) {
     detail.append(element('h3', '', `${title}  ·  ${names.length}`));
     for (const other of names) {
@@ -543,7 +500,6 @@ function select(name) {
   selected = name;
   hidePopup();
   showDetail();
-<<<<<<< HEAD
   if (displayMode === 'list') {
     for (const row of byId('resource-rows').children) {
       row.classList.toggle('selected', row.dataset.resource === name);
@@ -555,19 +511,12 @@ function select(name) {
   if (name && positions?.has(name)) {
     const p = positions.get(name);
     const right = camera.x + (p.x + R.shelf.bookWidth) * camera.z;
-=======
-  render();
-  if (name && positions.has(name)) {
-    const p = positions.get(name);
-    const right = camera.x + (p.x + R.size) * camera.z;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
     camera.x -= Math.max(0, right - canvas.clientWidth + 20);
     transform();
   }
 }
 function reveal(name) {
   if (focus) return enterFocus(name);
-<<<<<<< HEAD
   const target = map.get(name);
   if (!target) return;
   if (!R.folderContains(scopedFolder(), target.folder)) openShelf(target.folder);
@@ -575,28 +524,17 @@ function reveal(name) {
   let unfolded = false;
   for (const g of groups) if (g.members.includes(name) && folded.delete(g.id)) unfolded = true;
   if (unfolded) savePrefs();
-=======
-  resetFilters();
-  for (const g of groups) if (g.members.includes(name)) folded.delete(g.id);
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   select(name);
   center(name);
 }
 function enterFocus(name) {
   if (!name) {
-<<<<<<< HEAD
     statusText('リソースを選んでください。');
     return;
   }
   if (!focus) previous = {
     camera: { ...camera }, filters: { ...filters }, search: search.value, mode: byId('mode').value, selected, listTop
   };
-=======
-    statusText('個別表示するカードを選んでください。');
-    return;
-  }
-  if (!focus) previous = { camera: { ...camera }, filters: { ...filters }, search: search.value, mode: byId('mode').value };
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   focus = selected = name;
   resetFilters();
   showDetail();
@@ -610,16 +548,12 @@ function leaveFocus() {
   search.value = previous.search;
   byId('mode').value = previous.mode;
   buildFilters([...map.values()]);
-<<<<<<< HEAD
   const row = map.get(previous.selected);
   selected = row && R.folderContains(scopedFolder(), row.folder) ? row.name : null;
   camera = previous.camera;
   listTop = previous.listTop || 0;
   previous = null;
   showDetail();
-=======
-  camera = previous.camera;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   render();
 }
 function groupPanel() {
@@ -629,11 +563,7 @@ function groupPanel() {
   el.replaceChildren(element('h2', '', 'グループ'),
     line(button('新規作成', () => editGroup(), false, 'primary'), button('全展開', expand), button('折りたたむ', collapse)),
     element('p', 'note', '名前で展開・折りたたみ。歯車からグループ全体を操作できます。'));
-<<<<<<< HEAD
   if (focus || Object.values(filters).some(Boolean)) el.append(element('p', 'note', '個別表示・絞り込み中は本を展開します。'));
-=======
-  if (focus || Object.values(filters).some(Boolean)) el.append(element('p', 'note', '個別表示・絞り込み中はカードを展開します。'));
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   for (const custom of [true, false]) {
     el.append(element('h3', '', custom ? '手動グループ' : 'フォルダ'));
     for (const g of groups.filter(g => !!g.custom === custom)) {
@@ -701,7 +631,6 @@ byId('groupForm').onsubmit = event => {
   byId('editGroup').close();
   updateGroups();
 };
-<<<<<<< HEAD
 function resourceToggle(on, names, disabled, mixed = false) {
   const toggle = button(on ? '停止' : '起動', () => runtime(on ? 'stop' : 'start', names), disabled, 'toggle' + (on ? ' on' : ''));
   toggle.textContent = '';
@@ -709,8 +638,6 @@ function resourceToggle(on, names, disabled, mixed = false) {
   toggle.setAttribute('aria-checked', mixed ? 'mixed' : String(on));
   return toggle;
 }
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 function card(node) {
   const rows = node.members.map(k => map.get(k));
   const group = node.group;
@@ -725,12 +652,9 @@ function card(node) {
   el.tabIndex = 0;
   el.title = title;
   el.setAttribute('aria-label', title);
-<<<<<<< HEAD
   const spine = [...title].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) % 60, 0);
   el.style.setProperty('--cover', covers[spine % covers.length]);
   el.style.setProperty('--lean', [-2, -1, 0, 1, 2][spine % 5] + 'deg');
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   if (group) el.style.setProperty('--accent', group.color);
   el.classList.toggle('group', !!group);
   el.classList.toggle('issue', !!issues);
@@ -749,14 +673,7 @@ function card(node) {
     : [row.version && (/^v/i.test(row.version) ? row.version : 'v' + row.version), issues ? '要確認' : row.fixed ? '固定' : row.folder.split('/').pop()].filter(Boolean).join(' · ');
   const controls = element('div', 'line controls');
   const disabled = !listing.canOperate || (!group && (row.locked || wait && !on));
-<<<<<<< HEAD
   const toggle = resourceToggle(on, names, disabled, running > 0 && !on);
-=======
-  const toggle = button(on ? '停止' : '起動', () => runtime(on ? 'stop' : 'start', names), disabled, 'toggle' + (on ? ' on' : ''));
-  toggle.textContent = '';
-  toggle.setAttribute('role', 'switch');
-  toggle.setAttribute('aria-checked', running && !on ? 'mixed' : String(on));
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   controls.append(toggle, element('span', 'grow'),
     button('再起動', () => runtime('restart', names), disabled || !running, 'flat', 'refresh'),
     button('簡易設定', anchor => quickMenu(names, title, anchor), false, 'flat gear', 'gear'));
@@ -781,7 +698,6 @@ function card(node) {
   return el;
 }
 function placeCard(el, p) {
-<<<<<<< HEAD
   el.style.transform = `translate(${p.x}px, ${p.y}px) rotate(var(--angle, var(--lean, 0deg)))`;
 }
 function shelfWidth() {
@@ -796,14 +712,10 @@ function drawShelves() {
   });
   byId('shelves').style.height = rows * R.shelf.stepY + 'px';
   byId('shelves').replaceChildren(...shelves);
-=======
-  el.style.transform = `translate(${p.x}px, ${p.y}px)`;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 }
 function drawEdges() {
   const svg = byId('edges');
   const edges = document.createDocumentFragment();
-<<<<<<< HEAD
   if (selected) {
     let lane = 0;
     for (const node of view.nodes.values()) {
@@ -824,25 +736,10 @@ function drawEdges() {
           ' V' + ey + ' m-4 6 l4 -6 4 6');
         edges.append(path);
       }
-=======
-  for (const node of view.nodes.values()) {
-    const end = positions.get(node.id);
-    for (const dep of node.deps) {
-      const parent = view.nodes.get(dep);
-      const start = positions.get(dep);
-      const x = start.x + R.size, y = start.y + R.size / 2, y2 = end.y + R.size / 2;
-      const dx = Math.max(44, (end.x - x) / 2);
-      const path = document.createElementNS(svg.namespaceURI, 'path');
-      path.setAttribute('d', `M${x} ${y} C${x + dx} ${y} ${end.x - dx} ${y2} ${end.x} ${y2} M${end.x - 8} ${y2 - 5} l7 5 -7 5`);
-      if (node.related && parent.related) path.classList.add('hot');
-      else if ((selected && (node.related || parent.related)) || (byId('mode').value === 'fade' && (!node.highlight || !parent.highlight))) path.classList.add('fade');
-      edges.append(path);
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
     }
   }
   svg.replaceChildren(edges);
 }
-<<<<<<< HEAD
 function renderResourceList({ rows, scope }) {
   const list = byId('resource-rows');
   rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -907,17 +804,12 @@ function setDisplayMode(mode) {
 function render(reframe = false) {
   if (!listing.resources || pickingShelf) return;
   endDrag();
-=======
-function render(reframe = false) {
-  if (!listing.resources) return;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   filters.search = search.value;
   const filtered = Object.values(filters).some(Boolean);
   byId('filterButton').classList.toggle('active', filtered);
   byId('all').classList.toggle('active', !focus);
   byId('focus').classList.toggle('active', !!focus);
   byId('focus').disabled = !selected && !focus;
-<<<<<<< HEAD
   const useList = displayMode === 'list';
   if (useList) {
     showShelfChoices();
@@ -929,10 +821,6 @@ function render(reframe = false) {
   view = R.view(map, filters, byId('mode').value, focus, selected, groups, folded, scopedFolder());
   positions = R.layout(view.nodes, prefs.shelfSlots[shelfLayoutKey()]);
   drawShelves();
-=======
-  view = R.view(map, filters, byId('mode').value, focus, selected, groups, folded);
-  positions = R.layout(view.nodes, prefs.positions[focus || ':all']);
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   byId('total').textContent = `${view.hits.size} / ${view.scope.size} 件${filtered ? ' 一致' : ''}`;
   byId('empty').hidden = !!view.nodes.size;
   byId('cards').replaceChildren(...[...view.nodes.values()].map(card));
@@ -944,15 +832,11 @@ function render(reframe = false) {
   drawEdges();
   if (reframe) fit(true);
   else transform();
-<<<<<<< HEAD
   scheduleViewSave();
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 }
 
 function transform() {
   const { x, y, z } = camera;
-<<<<<<< HEAD
   world.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + z + ')';
   world.classList.toggle('tiny', z < .53);
   byId('ratio').textContent = Math.round(z * 100) + '%';
@@ -968,23 +852,10 @@ function center(id) {
   if (!pos) return;
   camera.x = canvas.clientWidth / 2 - (pos.x + R.shelf.bookWidth / 2) * camera.z;
   camera.y = canvas.clientHeight / 2 - (pos.y + R.shelf.bookHeight / 2) * camera.z;
-=======
-  world.style.transform = `translate(${x}px,${y}px) scale(${z})`;
-  world.classList.toggle('tiny', z < .53);
-  canvas.style.backgroundPosition = `${x}px ${y}px`;
-  byId('ratio').textContent = Math.round(z * 100) + '%';
-}
-function center(id) {
-  const pos = positions.get(id);
-  if (!pos) return;
-  camera.x = canvas.clientWidth / 2 - (pos.x + R.size / 2) * camera.z;
-  camera.y = canvas.clientHeight / 2 - (pos.y + R.size / 2) * camera.z;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   transform();
 }
 function fit(readable = false) {
   if (!positions?.size) return;
-<<<<<<< HEAD
   const rows = Math.max(2, ...[...positions.values()].map(p => Math.floor(p.slot / R.shelf.columns) + 1));
   const width = shelfWidth();
   const height = rows * R.shelf.stepY;
@@ -1081,49 +952,10 @@ canvas.onpointerdown = event => {
     el.classList.add('holding');
     drag.timer = setTimeout(() => startGesture('book'), holdToMove);
   }
-=======
-  const points = [...positions.values()];
-  const xs = points.map(p => p.x), ys = points.map(p => p.y);
-  const left = Math.min(...xs), top = Math.min(...ys);
-  const width = Math.max(...xs) - left + R.size, height = Math.max(...ys) - top + R.size;
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  const z = Math.max(readable ? .82 : .015, Math.min(1, (w - 84) / width, (h - 130) / height));
-  const candidates = [...view.nodes.values()].filter(n => n.highlight);
-  const first = candidates.sort((a, b) => b.children.size - a.children.size)[0];
-  const anchor = first && positions.get(first.id);
-  const offset = (len, available, min, coord) => {
-    const size = len * z;
-    if (size <= available - 40) return (available - size) / 2 - min * z;
-    const start = 32 - min * z;
-    return Math.min(start, Math.max(available - size - 32 - min * z, available / 2 - (coord + R.size / 2) * z));
-  };
-  camera = { x: offset(width, w, left, !filters.search && !focus ? left : anchor?.x ?? left), y: offset(height, h, top, anchor?.y ?? top), z };
-  transform();
-}
-function zoom(factor, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
-  const z = Math.min(2, Math.max(.015, camera.z * factor));
-  camera = { x: x - (x - camera.x) * z / camera.z, y: y - (y - camera.y) * z / camera.z, z };
-  transform();
-}
-let suppressClick = false;
-canvas.addEventListener('wheel', event => {
-  event.preventDefault();
-  hidePopup();
-  const rect = canvas.getBoundingClientRect();
-  zoom(Math.exp(-Math.sign(event.deltaY) * .13), event.clientX - rect.left, event.clientY - rect.top);
-}, { passive: false });
-canvas.onpointerdown = event => {
-  if (event.button !== 0 || event.target.closest('button, .float')) return;
-  const el = event.target.closest('.card');
-  const key = el?.dataset.key;
-  suppressClick = false;
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, el, key, origin: key ? positions.get(key) : { ...camera } };
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 };
 canvas.onpointermove = event => {
   if (!drag || drag.id !== event.pointerId || !event.buttons) return;
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-<<<<<<< HEAD
   if (drag.mode === 'pending') {
     if (Math.hypot(dx, dy) < 6) return;
     startGesture('pan');
@@ -1149,37 +981,6 @@ canvas.addEventListener('lostpointercapture', event => {
   if (drag?.id === event.pointerId) endDrag();
 });
 window.addEventListener('blur', () => endDrag());
-=======
-  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-  if (!drag.moved) {
-    canvas.setPointerCapture(event.pointerId);
-    canvas.classList.add('moving');
-    drag.moved = true;
-    suppressClick = true;
-  }
-  if (drag.el) {
-    const pos = { x: drag.origin.x + dx / camera.z, y: drag.origin.y + dy / camera.z };
-    positions.set(drag.key, pos);
-    placeCard(drag.el, pos);
-    drawEdges();
-  } else {
-    camera.x = drag.origin.x + dx;
-    camera.y = drag.origin.y + dy;
-    transform();
-  }
-};
-function endDrag() {
-  if (drag?.moved && drag.el) {
-    const id = focus || ':all';
-    prefs.positions[id] = { ...(Object.hasOwn(prefs.positions, id) ? prefs.positions[id] : {}), [drag.key]: positions.get(drag.key) };
-    savePrefs();
-  }
-  drag = null;
-  canvas.classList.remove('moving');
-}
-window.addEventListener('pointerup', endDrag);
-window.addEventListener('pointercancel', endDrag);
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 byId('fit').onclick = () => fit();
 byId('ratio').onclick = () => zoom(1 / camera.z);
 byId('plus').onclick = () => zoom(1.2);
@@ -1192,7 +993,6 @@ byId('reset').onclick = () => { resetFilters(); render(true); };
 byId('mode').onchange = () => render(true);
 search.oninput = () => render(true);
 byId('arrange').onclick = async () => {
-<<<<<<< HEAD
   const id = shelfLayoutKey();
   if (prefs.shelfSlots[id] && !await confirmAction('再整列しますか？', 'この本棚に保存した並び替えを解除します。')) return;
   delete prefs.shelfSlots[id];
@@ -1210,32 +1010,17 @@ listScroll.onscroll = () => {
 };
 byId('shelf-button').onclick = () => toggleShelfPicker(true);
 byId('shelf-return').onclick = () => toggleShelfPicker(false);
-=======
-  const id = focus || ':all';
-  if (prefs.positions[id] && !await confirmAction('再整列しますか？', 'このマップに保存した手動配置を解除します。')) return;
-  delete prefs.positions[id];
-  savePrefs();
-  render(true);
-};
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 byId('refresh').onclick = () => perform(() => request(listing.canOperate ? 'refresh' : 'list'), setListing, '一覧を更新しました。');
 byId('config-close').onclick = () => { if (!busy) settings.close(); };
 settings.oncancel = event => { if (busy) event.preventDefault(); };
 settings.onclose = () => { activeConfig = null; };
 function hide() {
-<<<<<<< HEAD
   saveView();
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   session++;
   manager.hidden = true;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close('cancel');
   hidePopup();
-<<<<<<< HEAD
   endDrag();
-=======
-  drag = null;
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 }
 function closeManager() {
   if (manager.hidden || document.querySelector('dialog[open]')) return;
@@ -1243,7 +1028,6 @@ function closeManager() {
   nui('close').catch(() => { manager.hidden = false; busy = false; });
 }
 byId('close').onclick = closeManager;
-<<<<<<< HEAD
 const shortcutDialog = byId('shortcut-settings');
 const shortcutButton = byId('shortcut-key');
 const shortcutClear = byId('shortcut-clear');
@@ -1376,33 +1160,21 @@ document.addEventListener('keydown', e => {
   if (drag) endDrag();
   else if (document.querySelector('.popup:not([hidden])')) hidePopup();
   else if (pickingShelf && shelf !== null) toggleShelfPicker(false);
-=======
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || manager.hidden || document.querySelector('dialog[open]')) return;
-  if (document.querySelector('.popup:not([hidden])')) hidePopup();
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   else if (selected) select(null);
   else if (focus) leaveFocus();
   else closeManager();
 });
-<<<<<<< HEAD
 window.addEventListener('pagehide', saveView);
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 window.addEventListener('message', event => {
   if (event.data?.type === 'close') return hide();
   if (event.data?.type !== 'open' || !manager.hidden) return;
   session++;
   busy = false;
-<<<<<<< HEAD
   shortcut = event.data.shortcut;
-=======
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   listing = {};
   map = new Map();
   groups = [];
   picked.clear();
-<<<<<<< HEAD
   focus = selected = previous = shelf = null;
   pickingShelf = true;
   displayMode = 'list';
@@ -1418,17 +1190,6 @@ window.addEventListener('message', event => {
   byId('selection').hidden = byId('context').hidden = true;
   for (const id of ['shelves', 'cards', 'edges', 'counts', 'total']) byId(id).replaceChildren();
   manager.hidden = false;
-=======
-  focus = selected = null;
-  resetFilters();
-  loadPrefs();
-  detail.hidden = true;
-  byId('boot-error').hidden = true;
-  byId('selection').hidden = byId('context').hidden = true;
-  for (const id of ['cards', 'edges', 'counts', 'total']) byId(id).replaceChildren();
-  manager.hidden = false;
-  search.focus();
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
   perform(() => request('list'), setListing);
 });
 

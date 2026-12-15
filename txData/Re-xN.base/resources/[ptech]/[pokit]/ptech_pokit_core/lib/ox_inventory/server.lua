@@ -16,31 +16,116 @@ local db = require 'modules.mysql.server'
 local Items = require 'modules.items.server'
 local Utils = require 'modules.utils.server'
 
+if StorageWindowEnabled then
+  local getLocks = require 'modules.locks'
+  require('modules.inventory.window_catalog')(Items)
+
+  lib.callback.register('pockitStorageWindow:grant', function(source, data)
+    if not IsPlayerAceAllowed(source, 'admin') then return { ok = false, denied = true } end
+
+    local inv = Inventory(source)
+    if Inventory.Lock or not inv or not inv.player or not inv.open or inv.inspecting or type(data) ~= 'table' then
+      return { ok = false }
+    end
+
+    local item = Items(data.name)
+    local count, slot = data.count == 0 and 1 or data.count, data.slot
+    if not item or item.name ~= data.name or type(count) ~= 'number' or count < 1 or count % 1 ~= 0 or
+        count > 9007199254740991 or type(slot) ~= 'number' or slot < 1 or slot > inv.slots or slot % 1 ~= 0 then
+      return { ok = false }
+    end
+
+    local target = inv.items[slot]
+    if target and (target.name ~= item.name or not target.stack) then return { ok = false } end
+    local slots <close> = getLocks({ ('inventory-%s:slot-%s'):format(inv.id, slot) })
+    if not slots then return { ok = false } end
+    if not Inventory.CanCarryItem(inv, item, count) then return { ok = false, full = true } end
+
+    local ok = Inventory.AddItem(inv, item, count, nil, slot)
+    if ok and server.loglevel > 0 then
+      lib.logger(inv.owner, 'admin', ('"%s" acquired %sx %s from the inventory Library'):format(inv.label, count, item.name))
+    end
+    return { ok = ok == true }
+  end)
+
+  lib.callback.register('pockitStorageWindow:remove', function(source, data)
+    if not IsPlayerAceAllowed(source, 'admin') then return { ok = false, denied = true } end
+
+    local inv = Inventory(source)
+    if Inventory.Lock or not inv or not inv.player or not inv.open or inv.inspecting or type(data) ~= 'table' then
+      return { ok = false }
+    end
+
+    local slot, count = data.slot, data.count
+    if type(slot) ~= 'number' or slot < 1 or slot > inv.slots or slot % 1 ~= 0 or
+        type(count) ~= 'number' or count < 1 or count % 1 ~= 0 or type(data.metadata) ~= 'table' then
+      return { ok = false }
+    end
+
+    local slots <close> = getLocks({ ('inventory-%s:slot-%s'):format(inv.id, slot) })
+    if not slots then return { ok = false } end
+
+    local entry = inv.items[slot]
+    if not entry or entry.name ~= data.name or entry.count ~= data.stackCount or count > entry.count or
+        not table.matches(entry.metadata, data.metadata) then return { ok = false } end
+
+    if inv.weapon == slot or inv.containerSlot == slot or (inv.usingItem and inv.usingItem.slot == slot) or
+        (Inventory.IsEquipped and Inventory.IsEquipped(inv, entry)) then
+      return { ok = false, inUse = true }
+    end
+
+    local ok = Inventory.RemoveItem(inv, entry.name, count, entry.metadata, slot)
+    if ok and server.loglevel > 0 then
+      lib.logger(inv.owner, 'admin', ('"%s" deleted %sx %s through the inventory Library'):format(inv.label, count, entry.name))
+    end
+    return { ok = ok == true }
+  end)
+end
+
 if PockitMagazines then
     require('pockit.magazines.server')(Inventory, Items, require 'modules.locks')
 end
 
 if StorageWeaponRules then
   local gridConfig = require 'pockit.grid.config'
+  require('modules.inventory.grid_settings')(Items, StorageWeaponRules)
 
-  local function playerLayoutKey(inv)
-    if not inv or not inv.player or type(inv.owner) ~= 'string' or inv.owner == '' then return end
-    return 'pokit:grid:player:v1:' .. inv.owner
+  local persistentStorage = { stash = true, container = true, trunk = true, glovebox = true }
+  local function layoutInventory(source, data)
+    if type(data) ~= 'table' then return end
+    local player = Inventory(source)
+    if not player or not player.player then return end
+    if data.type == 'player' then
+      if type(player.owner) ~= 'string' or player.owner == '' then return end
+      return player, 'pokit:grid:player:v1:' .. player.owner, player.owner
+    end
+    if not persistentStorage[data.type] or player.inspecting or player.open ~= data.id then return end
+    local inv = Inventory(player.open)
+    if not inv or inv.type ~= data.type or not inv.openedBy[source] then return end
+    local owner = json.encode({ inv.type, inv.dbId or inv.id, inv.owner or false })
+    return inv, 'pokit:grid:storage:v1:' .. owner, owner
   end
 
-  lib.callback.register('pockit:grid:loadPlayerLayout', function(source)
-    local inv = Inventory(source)
-    local key = playerLayoutKey(inv)
+  local function readLayout(key)
+    local raw = GetResourceKvpString(key)
+    local ok, positions = pcall(json.decode, raw or '[]')
+    if not ok or type(positions) ~= 'table' then return { revision = 0, positions = {} } end
+    return positions.positions and positions or { revision = 0, positions = positions }
+  end
+
+  lib.callback.register('pockit:grid:loadPlayerLayout', function(source, data)
+    local _, key, owner = layoutInventory(source, data)
     if not key then return false end
-    local stored = GetResourceKvpString(key)
-    local ok, positions = pcall(json.decode, stored or '[]')
-    return { owner = inv.owner, positions = ok and type(positions) == 'table' and positions or {} }
+    local saved = readLayout(key)
+    saved.owner = owner
+    return saved
   end)
 
   lib.callback.register('pockit:grid:savePlayerLayout', function(source, snapshot)
-    local inv = Inventory(source)
-    local key = playerLayoutKey(inv)
-    if not key or type(snapshot) ~= 'table' or snapshot.owner ~= inv.owner or type(snapshot.positions) ~= 'table' then return false end
+    local inv, key, owner = layoutInventory(source, snapshot)
+    if not key or snapshot.owner ~= owner or type(snapshot.positions) ~= 'table' then return false end
+    local before = readLayout(key)
+    if snapshot.revision ~= before.revision then return { stale = true, layout = before } end
 
     local function gridCoordinate(value, max)
       return type(value) == 'number' and value >= 1 and value <= max and value % 1 == 0
@@ -56,7 +141,10 @@ if StorageWeaponRules then
       local item = inv.items[slot]
       if not item or seen[slot] or position.name ~= item.name then return false end
       seen[slot] = true
-      saved[index] = { slot = slot, name = item.name, x = position.x, y = position.y }
+      local order = position.order or index
+      if not gridCoordinate(order, 9007199254740990) then return false end
+      saved[index] = { slot = slot, name = item.name, x = position.x, y = position.y,
+        order = order, overlap = position.overlap == true }
     end
 
     -- An optimistic or stale UI layout must not replace the last confirmed layout.
@@ -64,9 +152,17 @@ if StorageWeaponRules then
       if not Inventory.WalletSlots[slot] and not seen[slot] then return false end
     end
 
-    local encoded = json.encode(saved)
-    if GetResourceKvpString(key) ~= encoded then SetResourceKvp(key, encoded) end
-    return true
+    if json.encode(before.positions) == json.encode(saved) then return { revision = before.revision } end
+    local revision = before.revision + 1
+    local layout = { revision = revision, positions = saved,
+      settingsVersion = GlobalState['pockit:grid:itemSettings']?.revision or 0 }
+    SetResourceKvp(key, json.encode(layout))
+    if inv.type ~= 'player' then
+      for viewer in pairs(inv.openedBy) do
+        if viewer ~= source then TriggerClientEvent('pockit:grid:layoutSaved', viewer, inv.type, inv.id, owner, layout) end
+      end
+    end
+    return { revision = revision }
   end)
 end
 
@@ -121,6 +217,7 @@ function server.setPlayerInventory(player, data)
     if inv then
         if migrated then inv.changed = true end
         inv.player = server.setPlayerData(player)
+        Inventory.MoveLegacyDirtyMoney(inv)
 
         repeat
             inv.player.ped = GetPlayerPed(player.source)
@@ -131,7 +228,7 @@ function server.setPlayerInventory(player, data)
         until inv.player.ped ~= 0
 
         if server.syncInventory then server.syncInventory(inv) end
-        TriggerClientEvent('ox_inventory:setPlayerInventory', player.source, Inventory.Drops, inventory, totalWeight,
+        TriggerClientEvent('ox_inventory:setPlayerInventory', player.source, Inventory.Drops, inventory, inv.weight,
             inv.player)
     end
 end
@@ -161,9 +258,10 @@ end
 ---@param playerPed number
 ---@param stash OxInventory
 ---@return vector3?
-local function getClosestStashCoords(playerPed, stash)
-    local playerCoords = GetEntityCoords(playerPed)
+local function getClosestStashCoords(playerPed, stash, maxDistance, playerCoords)
+    playerCoords = playerCoords or GetEntityCoords(playerPed)
     local distance = stash.distance or 10
+    if maxDistance then distance = math.min(distance, maxDistance) end
     local coordinates = stash.coords
 
     if not coordinates then return end
@@ -317,6 +415,10 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
 
             if right.groups and not server.hasGroup(left, right.groups) then return end
             if right.instance and playerState.instance ~= right.instance then return end
+            if StorageWindowEnabled and right.type == 'drop' then
+                local drop = Inventory.Drops[right.id]
+                if not drop or drop.instance ~= playerState.instance then return end
+            end
         end
 
         local hookPayload = {
@@ -329,7 +431,7 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
 
         if isDataTable and data.netid then hookPayload.netId = data.netid end
 
-        if left == right or (switching and right.id ~= switching.to) then return end
+        if left == right or (switching and switching.to ~= true and right.id ~= switching.to) then return end
 
         if right.player then
             if right.open then return end
@@ -338,7 +440,8 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
         end
 
         if not ignoreSecurityChecks and right.coords then
-            closestCoords = getClosestStashCoords(playerPed, right)
+            local maxDistance = StorageWindowEnabled and (invType == 'stash' or invType == 'drop') and shared.windowDistance
+            closestCoords = getClosestStashCoords(playerPed, right, maxDistance)
 
             if not closestCoords then return end
         end
@@ -350,10 +453,23 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
 
     if switching then
         -- Keep the current inventory open until the destination passes the same checks.
-        if left.open ~= switching.from or (right and right.id or false) ~= switching.to then return false end
+        if left.open ~= switching.from or (switching.to ~= true and (right and right.id or false) ~= switching.to) then return false end
         left:closeInventory(true)
         Inventory.CloseAll(left, source)
         left.containerSlot = containerSlot
+    end
+
+    if not switching then
+        local migratedDirty = Inventory.MoveLegacyDirtyMoney(left)
+        if migratedDirty then
+            left:syncSlotsWithClients(migratedDirty, true)
+            if server.syncInventory then server.syncInventory(left) end
+        elseif migratedDirty == false and not left.legacyDirtyNotice then
+            left.legacyDirtyNotice = true
+            TriggerClientEvent('ox_lib:notify', left.id, {
+                description = '旧財布のダーティを保管中です。所持品に空きを作って、インベントリを開き直してください。',
+            })
+        end
     end
 
     left:openInventory(right)
@@ -405,18 +521,85 @@ local windowTypes = {
     glovebox = true, dumpster = true, policeevidence = true,
 }
 
+if StorageWindowEnabled and StorageGrid then
+    require('modules.inventory.group_move')(Inventory, Items, TriggerEventHooks, getClosestStashCoords)
+end
+
 lib.callback.register('pockitStorageWindow:select', function(source, request)
     if not StorageWindowEnabled or type(request) ~= 'table' then return false end
     local fromType, toType = type(request.from), type(request.to)
     if fromType ~= 'string' and fromType ~= 'number' then return false end
     if request.to == false then
         if request.inv ~= nil or request.data ~= nil then return false end
+    elseif request.to == true then
+        if (request.inv ~= 'trunk' and request.inv ~= 'glovebox') or
+            type(request.data) ~= 'table' or type(request.data.netid) ~= 'number' then return false end
     elseif (toType ~= 'string' and toType ~= 'number') or not windowTypes[request.inv] or request.data == nil then
         return false
     end
 
     return openInventory(source, request.inv, request.data, false, request)
 end)
+
+if StorageWindowEnabled then
+  lib.callback.register('pockitStorageWindow:nearby', function(source)
+    local player = Inventory(source)
+    if not player or not player.player or not player.open or player.inspecting then return false end
+    local ped = GetPlayerPed(source)
+    if ped == 0 then return false end
+    local coords = GetEntityCoords(ped)
+    return Inventory.GetNearbyWindowStashes(player, function(stash)
+      return getClosestStashCoords(ped, stash, shared.windowDistance, coords)
+    end, Player(source).state.instance)
+  end)
+
+  lib.callback.register('pockitStorageWindow:moveAll', function(source, windowId, direction)
+    if direction ~= 'toLeft' and direction ~= 'toRight' then return false end
+    local player = Inventory(source)
+    if not player or not player.player or not player.open or player.inspecting then return false end
+    local opened = player.open
+    if windowId ~= opened then return false end
+    local right = opened ~= player.id and Inventory(opened)
+    if opened ~= player.id and (not right or not windowTypes[right.type == 'temp' and 'stash' or right.type]) then return false end
+    if direction == 'toLeft' and not right then return false end
+
+    local ped = GetPlayerPed(source)
+    if ped == 0 then return false end
+    local origin = GetEntityCoords(ped)
+    local instance = Player(source).state.instance
+    local function canAccess()
+      if Inventory(source) ~= player or player.open ~= opened or player.inspecting or
+          GetPlayerPed(source) ~= ped or Player(source).state.instance ~= instance then return false end
+      if not right then
+        return GetVehiclePedIsIn(ped, false) == 0 and #(GetEntityCoords(ped) - origin) < shared.windowDistance
+      end
+      if Inventory(opened) ~= right or not right.openedBy[source] or
+          (right.groups and not server.hasGroup(player, right.groups)) or
+          (right.instance and right.instance ~= instance) or
+          (right.coords and not getClosestStashCoords(ped, right, shared.windowDistance)) then return false end
+
+      if right.type == 'drop' then
+        local drop = Inventory.Drops[opened]
+        return drop and drop.instance == instance and #(GetEntityCoords(ped) - drop.coords) < shared.windowDistance
+      elseif right.type == 'trunk' or right.type == 'glovebox' then
+        local vehicle = right.netid and NetworkGetEntityFromNetworkId(right.netid)
+        if not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) then return false end
+        if right.type == 'glovebox' then return GetVehiclePedIsIn(ped, false) == vehicle end
+        local lock = GetVehicleDoorLockStatus(vehicle)
+        return (lock <= 1 or lock == 8) and #(GetEntityCoords(ped) - GetEntityCoords(vehicle)) < 5
+      elseif right.type == 'container' then
+        local container = player.containerSlot and player.items[player.containerSlot]
+        return container and container.metadata.container == opened
+      end
+      return true
+    end
+
+    if not canAccess() then return false end
+    local from = direction == 'toLeft' and right or player
+    local target = direction == 'toLeft' and player or right
+    return Inventory.MoveWindowItems(player, from, target, canAccess)
+  end)
+end
 
 ---@param netId number
 ---@deprecated GetVehicleType was made available on the client

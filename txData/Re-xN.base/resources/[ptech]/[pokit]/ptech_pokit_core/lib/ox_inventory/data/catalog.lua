@@ -1,0 +1,27 @@
+return {
+  label = 'ox_inventory',
+  categories = {
+    weapons = { label = '武器' },
+    ammo = { label = '弾薬・武器パーツ' },
+    food = {
+      label = '飲食',
+      items = { 'testburger', 'burger', 'sprunk', 'mustard', 'water', 'wine', 'grape', 'grapejuice',
+        'coffee', 'vodka', 'whiskey', 'beer', 'sandwich' },
+    },
+    medical = { label = '医療', items = { 'bandage', 'firstaid', 'ifaks', 'painkillers' } },
+    apparel = { label = '衣類・装備', items = { 'parachute', 'panties', 'armour', 'clothing', 'diving_gear', 'diving_fill', 'harness' } },
+    documents = { label = '身分証・許可証', items = { 'id_card', 'driver_license', 'weaponlicense', 'lawyerpass', 'security_card_01', 'security_card_02' } },
+    valuables = { label = '通貨・貴重品', items = { 'money', 'black_money', 'diamond', 'diamond_ring', 'rolex', 'goldbar',
+      'goldchain', '10kgoldchain', 'antipatharia_coral', 'dendrogyra_coral' } },
+    materials = { label = '素材', items = { 'steel', 'rubber', 'metalscrap', 'iron', 'copper', 'aluminum', 'plastic', 'glass' } },
+    electronics = { label = '通信・電子機器', items = { 'phone', 'radio', 'jammer', 'radiocell', 'electronickit',
+      'gatecrack', 'cryptostick', 'trojan_usb', 'toaster', 'small_tv' } },
+    vehicle = { label = '車両用品', items = { 'cleaningkit', 'repairkit', 'advancedrepairkit', 'jerry_can', 'nitrous' } },
+    evidence = { label = '証拠品・拘束具', items = { 'empty_evidence_bag', 'filled_evidence_bag', 'handcuffs' } },
+    cultivation = { label = '薬物・栽培', items = { 'crack_baggy', 'cokebaggy', 'coke_brick', 'coke_small_brick',
+      'xtcbaggy', 'meth', 'oxy', 'joint', 'rolling_paper', 'empty_weed_bag' } },
+    tools = { label = '道具', items = { 'lockpick', 'advancedlockpick', 'screwdriverset', 'drill', 'thermite',
+      'walking_stick', 'lighter', 'binoculars' } },
+    other = { label = 'その他' },
+  },
+}

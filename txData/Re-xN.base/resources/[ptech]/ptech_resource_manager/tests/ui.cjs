@@ -16,12 +16,12 @@ async function test(browser) {
     });
     add('ox_lib', [], '[ox]');
     add('ptech_demo_core', ['ox_lib'], '[ptech]/[demo]');
+    data.resources[1].description = 'デモ用リソースの共通基盤。';
     add('ptech_demo_grid', ['ptech_demo_core'], '[ptech]/[demo]');
     add('ptech_demo_window', ['ptech_demo_core'], '[ptech]/[demo]', 'stopped');
     add('ptech_demo_extra', ['ptech_demo_grid'], '[ptech]/[addon]');
     add('monitor', [], '[other]');
     add('unresolved', ['absent'], '[other]', 'stopped');
-<<<<<<< HEAD
     add('ptech_pokit_storage_equipment', [], '[ptech]/[pokit]/[storage]');
     add('ptech_pokit_storage_grid', [], '[ptech]/[pokit]/[storage]');
     add('ptech_pokit_storage_window', [], '[ptech]\\[pokit]\\[storage]');
@@ -42,11 +42,6 @@ async function test(browser) {
         shortcutKey = JSON.parse(req.body).key;
         return { json: async () => ({ ok: true, key: shortcutKey }) };
       }
-=======
-    window.GetParentResourceName = () => 'ptech_resource_manager';
-    window.calls = [];
-    window.fetch = async (url, req) => {
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
       const { action, payload } = JSON.parse(req.body);
       window.calls.push({ action, payload });
       let result = data;
@@ -62,7 +57,6 @@ async function test(browser) {
     await page.goto(pathToFileURL(path.resolve(__dirname, '../web/index.html')).href);
     assert.equal(await page.locator('main').isVisible(), false);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)');
-<<<<<<< HEAD
     await page.evaluate(() => window.postMessage({ type: 'open', shortcut: window.shortcutState() }, '*'));
   };
   await open();
@@ -78,6 +72,7 @@ async function test(browser) {
   const row = page.locator('[data-resource="ptech_demo_core"]');
   await row.getByRole('button', { name: 'ptech_demo_core' }).click();
   assert.equal(await page.locator('#detail h2').textContent(), 'ptech_demo_core');
+  assert(await page.locator('#detail').getByText('デモ用リソースの共通基盤。', { exact: true }).isVisible());
   await row.getByRole('switch').click();
   await page.waitForSelector('#confirm[open]');
   assert.match(await page.innerText('#confirm-message'), /demo_extra/);
@@ -174,104 +169,11 @@ async function test(browser) {
   assert.equal(await page.locator('main').isVisible(), false);
   assert.deepEqual(errors, []);
   console.log('PASS: real Storage folder, prior shelf restore, resource list, filters, dependencies, controls and key capture');
-=======
-    await page.evaluate(() => window.postMessage({ type: 'open' }, '*'));
-    await page.waitForSelector('.card');
-  };
-  await open();
-  const card = name => page.locator('[data-key="' + name + '"]');
-  const core = card('ptech_demo_core');
-  const grid = card('ptech_demo_grid');
-  const count = () => page.locator('.card').count();
-  assert.equal(await count(), 7);
-  assert.equal(await page.locator('#edges path').count(), 4);
-  if (process.env.RM_SHOT) await page.screenshot({path: process.env.RM_SHOT});
-  await core.locator('.title').click();
-  assert(await page.locator('#detail').isVisible());
-  await page.getByText('ファイル・操作履歴を見る').click();
-  await page.getByText('client.lua').waitFor();
-  await page.click('#focus');
-  assert.equal(await count(), 5);
-  await page.click('#all');
-  await page.click('#detail button[aria-label="閉じる"]');
-  await page.fill('#search', 'demo_grid');
-  assert.equal(await count(), 3);
-  await page.selectOption('#mode', 'fade');
-  assert.equal(await page.locator('.fade.card').count(), 6);
-  await page.selectOption('#mode', 'only');
-  assert.equal(await count(), 1);
-  await page.click('#filterButton');
-  await page.selectOption('[name=state]', 'stopped');
-  assert.equal(await count(), 0);
-  await page.click('#reset');
-  await page.click('#filterButton');
-  await page.fill('#search', 'demo_core');
-  await core.locator('.toggle').click();
-  await page.waitForSelector('#confirm[open]');
-  assert.match(await page.innerText('#confirm-message'), /demo_extra/);
-  await page.click('#confirm button[value=cancel]');
-  assert.equal(await page.evaluate(() => calls.filter(c => c.payload?.token).length), 0);
-  await core.locator('.toggle').click();
-  await page.click('#confirm button[value=confirm]');
-  await page.waitForFunction(() => calls.some(c => c.payload?.token === 42));
-  await core.locator('.gear').click();
-  await page.locator('#quick .row').first().getByText('ON').click();
-  await core.locator('[title="次回起動 ON"]').waitFor();
-  await page.fill('#search', '');
-  const box = await core.locator('.title').boundingBox();
-  const pos = await core.evaluate(el => el.style.transform);
-  await page.mouse.move(box.x+10,box.y+10);
-  await page.mouse.down();
-  await page.mouse.move(box.x+65,box.y+45,{steps:4});
-  await page.mouse.up();
-  const moved = await core.evaluate(el => el.style.transform);
-  assert.notEqual(moved, pos);
-  await open();
-  assert.equal(await core.evaluate(el => el.style.transform), moved);
-  await page.click('#arrange');
-  await page.click('#confirm button[value=confirm]');
-  await page.waitForFunction(p => document.querySelector('[data-key=ptech_demo_core]').style.transform === p, pos);
-  await core.locator('.title').click({modifiers:['Control']});
-  await grid.locator('.title').click({modifiers:['Control']});
-  await page.getByText('グループ化',{exact:true}).click();
-  await page.fill('#groupTitle','Custom');
-  await page.click('#groupForm .primary');
-  assert.equal(await count(),6);
-  await page.locator('.group .gear').click();
-  await page.locator('#quick').getByText('再起動').click();
-  await page.click('#confirm button[value=cancel]');
-  assert.deepEqual(await page.evaluate(() => calls.at(-1).payload.names), ['ptech_demo_core','ptech_demo_grid']);
-  await page.waitForFunction(() => !busy);
-  await page.locator('.group .title').click();
-  assert.equal(await count(),7);
-  await page.click('#groupsButton');
-  await page.getByText('折りたたむ').click();
-  assert.equal(await count(),4);
-  await page.click('#groupsButton');
-  await page.selectOption('#mode','only');
-  await page.fill('#search', 'demo_grid');
-  assert.equal(await count(),1);
-  assert.equal(await grid.isVisible(), true);
-  await page.fill('#search', '');
-  await page.click('#groupsButton');
-  await page.getByText('全展開').click();
-  await page.click('#groupsButton');
-  await page.click('#fit');
-  await page.click('#plus');
-  await page.setViewportSize({ width: 1024, height: 640 });
-  await page.click('#fit');
-  assert(await page.evaluate(() => document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth));
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('main').isVisible(), false);
-  assert.deepEqual(errors, []);
-  console.log('PASS: NUI interactions, filters, group actions, dialogs, persistence, transparency');
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 }
 const rows = Array.from({length:100}, (_, i) => ({name:'n'+i, dependencies:i ? ['n'+Math.floor((i-1)/3)] : []}));
 const graph = R.index(rows);
 const layout = R.layout(R.view(graph, {}, 'only', null, null, [], new Set()).nodes);
 assert.equal(new Set([...layout.values()].map(p => JSON.stringify(p))).size, rows.length);
-<<<<<<< HEAD
 for (const row of rows.slice(1)) assert(layout.get(row.name).slot > layout.get(row.dependencies[0]).slot);
 const pairView = R.view(R.index([{ name:'a',dependencies:[] }, { name:'b',dependencies:['a'] }]), {}, 'only', null, null, [], new Set());
 const pairLayout = R.layout(pairView.nodes);
@@ -284,12 +186,6 @@ assert.equal(R.slotAt(28, R.shelf.stepY + 30, 2), R.shelf.columns);
 const cycle = R.index([{ name:'a',dependencies:['b'] }, { name:'b',dependencies:['a'] }]);
 assert(cycle.get('a').cycle && cycle.get('b').cycle);
 console.log('PASS: 100-book shelf, dependency order, slot swap, cycle detection');
-=======
-for (const row of rows.slice(1)) assert(layout.get(row.name).x > layout.get(row.dependencies[0]).x);
-const cycle = R.index([{ name:'a',dependencies:['b'] }, { name:'b',dependencies:['a'] }]);
-assert(cycle.get('a').cycle && cycle.get('b').cycle);
-console.log('PASS: 100-node layout, dependency direction, cycle detection');
->>>>>>> fbeb5d0948fc7540e0fd26b0464dfc7d6da633aa
 (async () => {
   const browser = await chromium.launch({ channel: process.env.RM_BROWSER || 'chrome', headless: true });
   try { await test(browser); } finally { await browser.close(); }

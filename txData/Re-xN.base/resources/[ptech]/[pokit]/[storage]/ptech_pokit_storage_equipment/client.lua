@@ -26,24 +26,36 @@ return function(context)
     end
   end
 
-  local function refresh()
-    local values = {}
-    for _, slot in ipairs(Equipment.slots) do
-      values[#values + 1] = {
-        id = slot.id,
-        label = slot.label,
-        kind = slot.kind,
-        key = bindings[slot.id] and bindings[slot.id]:getCurrentKey() or slot.key,
-        item = preview(find(slot.id), Items),
-      }
-    end
-    SendNUIMessage({ action = 'pockitEquipment:update', data = values })
+  local function showFigure(ped)
+    SendNUIMessage({
+      action = 'pockitEquipment:figure',
+      data = IsPedMale(ped) and 'male' or 'female',
+    })
   end
 
-  AddEventHandler('ox_inventory:updateInventory', refresh)
+  local function refreshSlots()
+    local visible = {}
+    for _, id in ipairs({ 'rightHand', 'leftHand', 'magazineVertical1' }) do
+      local slot = Equipment.byId[id]
+      if slot and (slot.kind ~= 'magazine' or PockitMagazines) then
+        visible[#visible + 1] = {
+          id = id,
+          label = slot.label,
+          kind = slot.kind,
+          key = bindings[id] and bindings[id]:getCurrentKey() or slot.key,
+          item = preview(find(id), Items),
+        }
+      end
+    end
+    SendNUIMessage({ action = 'pockitEquipment:slots', data = visible })
+  end
+
+  lib.onCache('ped', showFigure)
+  AddEventHandler('ox_inventory:updateInventory', refreshSlots)
 
   RegisterNUICallback('pockitEquipmentReady', function(_, cb)
-    refresh()
+    showFigure(PlayerPedId())
+    refreshSlots()
     cb(true)
   end)
 

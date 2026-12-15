@@ -20,6 +20,64 @@ end
 
 local standardShape = shape(config.defaults.width, config.defaults.height)
 
+function Grid.normalizeSettings(input)
+  if type(input) ~= 'table' or type(input.shape) ~= 'table' or #input.shape < 1 or #input.shape > 3 then return end
+  local mask = input.shape
+  local width = type(mask[1]) == 'string' and #mask[1] or 0
+  if width < 1 or width > 3 then return end
+
+  local occupied, count, first = {}, 0
+  for y, row in ipairs(mask) do
+    if type(row) ~= 'string' or #row ~= width or row:find('[^#.]') then return end
+    for x = 1, width do
+      if row:sub(x, x) == '#' then
+        local index = (y - 1) * width + x
+        occupied[index], first, count = true, first or index, count + 1
+      end
+    end
+  end
+  if not first then return end
+
+  local reached = 0
+  local function visit(x, y)
+    if x < 1 or x > width or y < 1 or y > #mask then return end
+    local index = (y - 1) * width + x
+    if not occupied[index] then return end
+    occupied[index] = nil
+    reached = reached + 1
+    visit(x - 1, y)
+    visit(x + 1, y)
+    visit(x, y - 1)
+    visit(x, y + 1)
+  end
+  visit((first - 1) % width + 1, math.floor((first - 1) / width) + 1)
+  if reached ~= count then return end
+
+  local maxStack = input.maxStack
+  if maxStack ~= 'unlimited' and (type(maxStack) ~= 'number' or maxStack < 1 or
+      maxStack > 9007199254740991 or maxStack % 1 ~= 0) then return end
+  return { shape = mask, maxStack = maxStack }
+end
+
+function Grid.applySettings(item, settings)
+  local storage = shape(#settings.shape[1], #settings.shape, settings.shape)
+  storage.unlimitedStack = settings.maxStack == 'unlimited'
+  storage.maxStack = storage.unlimitedStack and config.defaults.maxStack or settings.maxStack
+  item.storage = storage
+end
+
+function Grid.settings(item)
+  local layout = item.storage or standardShape
+  local rows = {}
+  for y = 1, layout.height do rows[y] = ('.'):rep(layout.width) end
+  for _, cell in ipairs(layout.cells) do
+    local row = rows[cell.y + 1]
+    rows[cell.y + 1] = row:sub(1, cell.x) .. '#' .. row:sub(cell.x + 2)
+  end
+  local limit = Grid.stackLimit(item)
+  return { shape = rows, maxStack = limit == math.huge and 'unlimited' or limit }
+end
+
 function Grid.apply(item, name, isWeapon)
   local settings, defaults
   if isWeapon == nil then isWeapon = true end
@@ -66,7 +124,7 @@ local function pack(slots, contents, getItem, changes, forDisplay)
   for slot, entry in pairs(changes or {}) do
     if slot > 0 then add(slot, entry) end
   end
-  if area > capacity then return false end
+  if area > capacity and not forDisplay then return false end
 
   table.sort(pending, function(left, right)
     local a, b = left.dimensions, right.dimensions
@@ -76,9 +134,7 @@ local function pack(slots, contents, getItem, changes, forDisplay)
     return left.slot < right.slot
   end)
   local occupied, placements = {}, forDisplay and {}
-  for _, entry in ipairs(pending) do
-    local dimensions = entry.dimensions
-    local placed = false
+  local function findOpen(dimensions)
     for y = 0, rows - dimensions.height do
       for x = 0, columns - dimensions.width do
         local free = true
@@ -89,20 +145,28 @@ local function pack(slots, contents, getItem, changes, forDisplay)
           if logicalSlot > slots or occupied[index] then free = false break end
         end
         if free then
-          for _, cell in ipairs(dimensions.cells) do occupied[start + cell.y * columns + cell.x] = true end
-          if placements then
-            placements[#placements + 1] = {
-              slot = entry.slot, x = x + 1, y = y + 1, width = dimensions.width, height = dimensions.height,
-              mask = dimensions.area ~= dimensions.width * dimensions.height and dimensions.cells or nil,
-            }
-          end
-          placed = true
-          break
+          return x, y
         end
       end
-      if placed then break end
     end
-    if not placed then return false end
+  end
+
+  for _, entry in ipairs(pending) do
+    local dimensions = entry.dimensions
+    local x, y = findOpen(dimensions)
+    if x then
+      local start = y * columns + x + 1
+      for _, cell in ipairs(dimensions.cells) do occupied[start + cell.y * columns + cell.x] = true end
+    elseif not placements then
+      return false
+    end
+    if placements then
+      placements[#placements + 1] = {
+        slot = entry.slot, x = (x or 0) + 1, y = (y or 0) + 1,
+        width = dimensions.width, height = dimensions.height, unplaced = x == nil,
+        mask = dimensions.area ~= dimensions.width * dimensions.height and dimensions.cells or nil,
+      }
+    end
   end
   if not placements then return true end
 
@@ -124,7 +188,41 @@ local function pack(slots, contents, getItem, changes, forDisplay)
       slot = emptySlots[emptyIndex], x = cell.x, y = cell.y, width = 1, height = 1, empty = true,
     }
   end
-  return { columns = columns, rows = rows, placements = placements }
+  return { columns = columns, rows = rows, slots = slots, placements = placements }
+end
+
+function Grid.validatePositions(slots, contents, getItem, positions)
+  if type(positions) ~= 'table' or #positions > slots then return false end
+  local slotWidth, slotHeight = config.defaults.width, config.defaults.height
+  local perRow = math.min(slots, math.max(1, math.floor(config.columns / slotWidth)))
+  if perRow < 1 then return false end
+  local columns, rows = perRow * slotWidth, math.ceil(slots / perRow) * slotHeight
+  local seen, occupied = {}, {}
+
+  for _, position in ipairs(positions) do
+    if type(position) ~= 'table' then return false end
+    local slot, x, y = position.slot, position.x, position.y
+    if type(slot) ~= 'number' or slot < 1 or slot > slots or slot % 1 ~= 0 or seen[slot] or
+        type(x) ~= 'number' or x < 1 or x % 1 ~= 0 or type(y) ~= 'number' or y < 1 or y % 1 ~= 0 then return false end
+    local entry = contents[slot]
+    local item = entry and entry.name == position.name and getItem(entry.name)
+    if not item then return false end
+    local dimensions = item.storage or standardShape
+    if x + dimensions.width - 1 > columns or y + dimensions.height - 1 > rows then return false end
+    for _, cell in ipairs(dimensions.cells) do
+      local cx, cy = x + cell.x - 1, y + cell.y - 1
+      local logicalSlot = math.floor(cy / slotHeight) * perRow + math.floor(cx / slotWidth) + 1
+      local key = cy * columns + cx
+      if logicalSlot > slots or occupied[key] then return false end
+      occupied[key] = true
+    end
+    seen[slot] = true
+  end
+
+  for slot in pairs(contents) do
+    if slot > 0 and not seen[slot] then return false end
+  end
+  return true
 end
 
 function Grid.canFit(slots, contents, getItem, changes)

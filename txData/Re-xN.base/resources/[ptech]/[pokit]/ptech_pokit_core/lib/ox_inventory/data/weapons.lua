@@ -126,7 +126,7 @@ return {
 			label = 'Carbine Rifle',
 			weight = 3100,
 			durability = 0.03,
-			ammoname = 'ammo-rifle'
+			ammoname = 'ammo-rifle',
 		},
 
 		['WEAPON_CARBINERIFLE_MK2'] = {

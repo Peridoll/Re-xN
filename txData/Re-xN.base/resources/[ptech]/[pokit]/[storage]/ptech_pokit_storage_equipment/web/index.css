@@ -1,119 +1,136 @@
 .pockit-equipment {
-  order: 1;
   box-sizing: border-box;
-  flex: 0 1 clamp(13rem, 22vw, 19rem);
-  min-width: 13rem;
-  max-height: 76vh;
-  overflow: auto;
-  padding: 0.55rem;
-  color: #e1f3f9;
-  background: #101622f5;
-  border: 1px solid #66c0d552;
-  border-radius: 6px;
-  box-shadow: 0 0 1.15rem #0b96ba26;
-  font: 500 0.77rem Roboto, sans-serif;
-}
-
-.pockit-equipment > .pokit-window-handle { margin-bottom: 0.45rem; }
-
-.pockit-equipment-slots {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-areas:
-    "head head figure figure outfit outfit"
-    "torso torso figure figure legs legs"
-    "left left figure figure right right"
-    ". . figure figure feet feet"
-    "pouch1 pouch1 pouch1 pouch2 pouch2 pouch2";
-  gap: 0.3rem;
-}
-
-.pockit-equipment-figure {
-  grid-area: figure;
   position: relative;
-  min-height: 11rem;
-  overflow: hidden;
-  border-radius: 3px;
-  background:
-    repeating-linear-gradient(0deg, #4bcce610 0 1px, transparent 1px 0.75rem),
-    radial-gradient(ellipse, #187a9654, #0d1d2c 73%);
-  filter: drop-shadow(0 0 0.25rem #20c5ec55);
-}
-
-.pockit-equipment-figure::before,
-.pockit-equipment-figure::after {
-  content: "";
-  position: absolute;
-  inset: 7% 5%;
-  clip-path: polygon(
-    42% 1%, 58% 1%, 65% 6%, 64% 15%, 58% 20%, 59% 24%,
-    76% 27%, 83% 35%, 96% 59%, 88% 63%, 75% 47%, 71% 41%,
-    68% 59%, 73% 76%, 70% 92%, 75% 99%, 57% 99%, 52% 79%,
-    50% 65%, 48% 79%, 43% 99%, 25% 99%, 30% 92%, 27% 76%,
-    32% 59%, 29% 41%, 25% 47%, 12% 63%, 4% 59%, 17% 35%,
-    24% 27%, 41% 24%, 42% 20%, 36% 15%, 35% 6%
-  );
-}
-
-.pockit-equipment-figure::before {
-  background: linear-gradient(#8af5ff, #487fcc);
-}
-
-.pockit-equipment-figure::after {
-  transform: scale(0.88, 0.97);
-  background: repeating-linear-gradient(#1b5070, #102b45 4px, #102b45 9px);
-}
-
-.pockit-equipment-slot[data-slot="head"] { grid-area: head; }
-.pockit-equipment-slot[data-slot="torso"] { grid-area: torso; }
-.pockit-equipment-slot[data-slot="legs"] { grid-area: legs; }
-.pockit-equipment-slot[data-slot="feet"] { grid-area: feet; }
-.pockit-equipment-slot[data-slot="outfit"] { grid-area: outfit; }
-.pockit-equipment-slot[data-slot="leftHand"] { grid-area: left; }
-.pockit-equipment-slot[data-slot="rightHand"] { grid-area: right; }
-.pockit-equipment-slot[data-slot="pouch1"] { grid-area: pouch1; }
-.pockit-equipment-slot[data-slot="pouch2"] { grid-area: pouch2; }
-
-.pockit-equipment-slot {
-  display: flex;
-  min-height: 2.7rem;
+  display: grid;
+  place-items: center;
   min-width: 0;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.35rem;
-  background: #162536;
-  border: 1px solid #9bdefc30;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pokit-theme-menu, #22232c);
+  border: 1px inset var(--pokit-theme-border, #0003);
   border-radius: 4px;
 }
 
-.pockit-equipment-slot.pockit-drop-target { border-color: #8af5ff; background: #244257; }
-.pockit-slot-label { display: flex; align-items: baseline; justify-content: space-between; gap: 0.2rem; }
-.pockit-slot-key { padding: 0 0.2rem; border-radius: 3px; background: #2a3b51; color: #d6e6f6; }
-.pockit-empty-slot { margin: auto 0; color: #aabfcd; font-size: 0.65rem; }
-.pockit-equipment-status { margin: 0.4rem 0 0; color: #ffd5b0; }
+.pockit-equipment-figure {
+  display: block;
+  width: min(100%, calc((var(--pokit-panel-height, 70vh) - 2 * var(--pokit-panel-padding, 0.55rem)) / 2));
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 74% 50%;
+  pointer-events: none;
+  user-select: none;
+}
 
-.pockit-equipped-item,
-.pockit-equipment-remove {
+.pockit-equipment-figure[data-body="female"] { object-position: 26% 50%; }
+
+.pockit-equipment-hands,
+.pockit-equipment-waist {
+  position: absolute;
+  color: var(--pokit-theme-text, #c1c2c5);
+  font: 500 0.7rem Roboto, sans-serif;
+}
+
+.pockit-equipment-hands {
+  inset-block-start: var(--pokit-panel-padding, 0.55rem);
+  inset-inline-start: var(--pokit-panel-padding, 0.55rem);
+  inline-size: min(calc(100% - 2 * var(--pokit-panel-padding, 0.55rem)), clamp(9rem, 20vh, 12rem));
+}
+
+.pockit-equipment-waist {
+  --pockit-waist-width: clamp(4.5rem, 10vh, 6rem);
+  inset-block-start: 44%;
+  inset-inline-start: min(calc(50% + clamp(1.8rem, 6vh, 4rem)), calc(100% - var(--pockit-waist-width) - var(--pokit-panel-padding, 0.55rem)));
+  inline-size: var(--pockit-waist-width);
+  transform: translateY(-50%);
+}
+
+.pockit-hand-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.pockit-equipment-slot {
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  min-width: 0;
+  min-height: clamp(3.6rem, 8vh, 5rem);
+  padding: 0.22rem;
+  background: var(--pokit-theme-slot, #0c0c0c66);
+  border: 1px inset var(--pokit-theme-border, #0003);
+  border-radius: 3px;
+}
+
+.pockit-equipment-slot.pockit-equipment-drop {
+  background: var(--pokit-theme-menu-hover, #33343f);
+  border-color: var(--pokit-theme-focus, #fff6);
+}
+
+.pockit-equipment-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-width: 0;
-  padding: 0.15rem 0.25rem;
-  color: #f4f5f8;
-  background: #11141dc0;
-  border: 0;
-  border-radius: 3px;
-  overflow-wrap: anywhere;
+  justify-content: space-between;
+  justify-self: stretch;
+  gap: 0.2rem;
+}
+
+.pockit-equipment-key {
+  padding: 0 0.2rem;
+  background: var(--pokit-theme-menu-hover, #33343f);
+  border-radius: 2px;
+  white-space: nowrap;
   font: inherit;
 }
 
-.pockit-equipped-item .pockit-item-icon { flex: 0 0 1.1rem; width: 1.1rem; height: 1.1rem; }
-button.pockit-equipped-item, .pockit-equipment-remove { cursor: pointer; }
-button.pockit-equipped-item:hover, .pockit-equipment-remove:hover { background: #27506b; }
-.pockit-equipment-remove { font-size: 0.68rem; }
+.pockit-equipment-slot .pockit-item-icon {
+  align-self: center;
+  width: min(100%, 3.4rem);
+  height: clamp(1.35rem, 4vh, 2.6rem);
+}
+
+.pockit-equipment-item {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pockit-equipment-empty {
+  grid-row: 2 / -1;
+  align-self: center;
+  color: var(--pokit-theme-text, #c1c2c5);
+  opacity: 0.64;
+  font-size: 0.6rem;
+  text-align: center;
+}
+
+.pockit-equipment-remove {
+  position: absolute;
+  inset-inline-end: 0.22rem;
+  inset-block-end: 1rem;
+  padding: 0 0.22rem;
+  color: inherit;
+  background: var(--pokit-theme-menu, #22232c);
+  border: 1px solid var(--pokit-theme-border, #0003);
+  border-radius: 2px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.pockit-equipment-remove:hover, .pockit-equipment-remove:focus-visible {
+  color: var(--pokit-theme-text-strong, #fff);
+  border-color: var(--pokit-theme-focus, #fff6);
+}
+
+.pockit-equipment-status { margin-top: 0.25rem; color: #ffd5b0; }
+.pockit-equipment-status:empty { display: none; }
+
 .pockit-item-icon { width: 1.65rem; height: 1.65rem; object-fit: contain; }
-.inventory-slot[data-pockit-equipped="true"] { filter: grayscale(100%) brightness(72%) !important; }
+:is(.inventory-slot, .pokit-grid-hitbox)[data-pockit-equipped="true"] { filter: grayscale(100%) brightness(72%) !important; }
 .pockit-equipment-enabled :is([data-pockit-player-slot="1"], [data-pockit-player-slot="2"]) .inventory-slot-number,
 .pockit-equipment-enabled .hotbar-item-slot:nth-child(-n+2) { display: none; }
 
@@ -123,7 +140,6 @@ button.pockit-equipped-item:hover, .pockit-equipment-remove:hover { background: 
 
 @media (max-width: 850px) {
   .pockit-equipment-enabled .inventory-wrapper { flex-wrap: wrap; align-content: center; }
-  .pockit-equipment { max-height: 42vh; }
 }
 
 .pockit-pouch-wheel {

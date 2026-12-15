@@ -80,7 +80,7 @@ function Grid.moveCount(from, to, fromSlot, toSlot, count, items)
     local available = Rules.stackLimit(item, entry.metadata) - target.count
     return available > 0 and math.min(count, available) or nil
   end
-  if count < entry.count then count = math.min(count, Rules.stackLimit(item, entry.metadata)) end
+  count = math.min(count, Rules.stackLimit(item, entry.metadata))
   if from == to and count == entry.count then return count end
   if Grid.fits(to, items, { [toSlot] = item }) then return count end
 end

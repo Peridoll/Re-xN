@@ -1,4 +1,4 @@
-local clothingResource = 'ptech_pokit_clothing_item'
+local clothingResource = 'ptech_pokit_clothing_catalog'
 
 local function clothingSlot(entry)
   local metadata = entry and entry.metadata
