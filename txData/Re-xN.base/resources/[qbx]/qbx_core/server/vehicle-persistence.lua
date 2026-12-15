@@ -232,7 +232,7 @@ lib.callback.register('qbx_core:server:getVehiclesToSpawn', function()
 end)
 
 AddEventHandler('onResourceStart', function(resourceName)
-    if resourceName ~= 'qbx_vehicles' then return end
+    if resourceName ~= 'qbx_vehicles' and resourceName ~= 'ptech_motive_core' then return end
 
     local vehicles = exports.qbx_vehicles:GetPlayerVehicles({ states = 0 })
     if not vehicles then return end
