@@ -52,6 +52,7 @@ local function validItem(name, item)
     (item.weight == nil or type(item.weight) == 'number' and item.weight >= 0) and
     (item.client == nil or type(item.client) == 'table' and
       (item.client.image == nil or type(item.client.image) == 'string') and
+      (item.client.originalImage == nil or type(item.client.originalImage) == 'string') and
       (item.client.export == nil or type(item.client.export) == 'string' and item.client.export:match('^[%w_%-]+%.[%w_%-]+$'))) and
     (item.server == nil or type(item.server) == 'table' and
       (item.server.export == nil or type(item.server.export) == 'string' and item.server.export:match('^[%w_%-]+%.[%w_%-]+$')))

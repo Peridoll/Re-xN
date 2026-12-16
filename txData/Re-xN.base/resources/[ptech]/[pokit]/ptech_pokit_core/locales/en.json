@@ -1,4 +1,5 @@
 {
+  "pockit_weapon_equip_hand": "Equip the weapon in a hand slot first.",
   "pockit_unequip_first": "Unequip this item first.",
   "pockit_equip_failed": "This equipment slot could not be updated.",
   "ui_use": "Use",

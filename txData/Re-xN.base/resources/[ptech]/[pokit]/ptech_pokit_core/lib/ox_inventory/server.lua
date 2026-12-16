@@ -16,11 +16,12 @@ local db = require 'modules.mysql.server'
 local Items = require 'modules.items.server'
 local Utils = require 'modules.utils.server'
 
-if StorageWindowEnabled then
+do
   local getLocks = require 'modules.locks'
   require('modules.inventory.window_catalog')(Items)
 
   lib.callback.register('pockitStorageWindow:grant', function(source, data)
+    if not StorageWindowEnabled then return { ok = false } end
     if not IsPlayerAceAllowed(source, 'admin') then return { ok = false, denied = true } end
 
     local inv = Inventory(source)
@@ -49,6 +50,7 @@ if StorageWindowEnabled then
   end)
 
   lib.callback.register('pockitStorageWindow:remove', function(source, data)
+    if not StorageWindowEnabled then return { ok = false } end
     if not IsPlayerAceAllowed(source, 'admin') then return { ok = false, denied = true } end
 
     local inv = Inventory(source)
@@ -76,9 +78,84 @@ if StorageWindowEnabled then
 
     local ok = Inventory.RemoveItem(inv, entry.name, count, entry.metadata, slot)
     if ok and server.loglevel > 0 then
-      lib.logger(inv.owner, 'admin', ('"%s" deleted %sx %s through the inventory Library'):format(inv.label, count, entry.name))
+      lib.logger(inv.owner, 'admin', ('"%s" deleted %sx %s through the inventory admin tools'):format(inv.label, count, entry.name))
     end
     return { ok = ok == true }
+  end)
+
+  local regenSessions = {}
+  local regenTargets = { hunger = 100, thirst = 100, stress = 0 }
+
+  local function recoveryState(source)
+    local ped = GetPlayerPed(source)
+    if ped == 0 or GetEntityHealth(ped) <= 0 then return end
+    local state = Player(source).state
+    local deathState = state['qbx_medical:deathState']
+    if not deathState or deathState == 1 then return state end
+  end
+
+  local function stopRegen(source)
+    if not regenSessions[source] then return end
+    regenSessions[source] = nil
+    TriggerClientEvent('pockitStorageWindow:regen', source, false)
+  end
+
+  AddEventHandler('QBCore:Server:OnPlayerUnload', stopRegen)
+  AddEventHandler('playerDropped', function() regenSessions[source] = nil end)
+
+  local function startRegen(source, inventory)
+    if regenSessions[source] then return end
+    local session = {}
+    regenSessions[source] = session
+    TriggerClientEvent('pockitStorageWindow:regen', source, true)
+
+    CreateThread(function()
+      while regenSessions[source] == session do
+        if not StorageWindowEnabled or Inventory(source) ~= inventory or not IsPlayerAceAllowed(source, 'admin') then
+          stopRegen(source)
+          break
+        end
+
+        local state = recoveryState(source)
+        if state and GetResourceState('qbx_core') == 'started' then
+          for need, target in pairs(regenTargets) do
+            if regenSessions[source] ~= session then break end
+            local value = state[need]
+            if type(value) == 'number' and value ~= target then
+              local step = math.max(-10, math.min(10, target - value))
+              exports.qbx_core:SetMetadata(source, need, value + step)
+            end
+          end
+        end
+        Wait(3000)
+      end
+    end)
+  end
+
+  lib.callback.register('pockitStorageWindow:recover', function(source, data)
+    if not StorageWindowEnabled then return { ok = false } end
+    if not IsPlayerAceAllowed(source, 'admin') then return { ok = false, denied = true } end
+    if type(data) ~= 'table' or (data.action ~= 'heal' and (data.action ~= 'regen' or type(data.enabled) ~= 'boolean')) then
+      return { ok = false }
+    end
+
+    local inv = Inventory(source)
+    if Inventory.Lock or not inv or not inv.player or not inv.open or inv.inspecting then return { ok = false } end
+    if data.action == 'regen' and not data.enabled then
+      stopRegen(source)
+      return { ok = true }
+    end
+
+    if not recoveryState(source) then return { ok = false } end
+
+    if data.action == 'heal' then
+      if GetResourceState('qbx_medical') ~= 'started' then return { ok = false, medicalUnavailable = true } end
+      local ok = pcall(function() exports.qbx_medical:Heal(source) end)
+      return { ok = ok, medicalUnavailable = not ok }
+    end
+
+    startRegen(source, inv)
+    return { ok = true }
   end)
 end
 
@@ -86,13 +163,12 @@ if PockitMagazines then
     require('pockit.magazines.server')(Inventory, Items, require 'modules.locks')
 end
 
-if StorageWeaponRules then
-  local gridConfig = require 'pockit.grid.config'
-  require('modules.inventory.grid_settings')(Items, StorageWeaponRules)
+do
+  require('modules.inventory.grid_settings')(Items)
 
   local persistentStorage = { stash = true, container = true, trunk = true, glovebox = true }
   local function layoutInventory(source, data)
-    if type(data) ~= 'table' then return end
+    if not StorageGrid or type(data) ~= 'table' then return end
     local player = Inventory(source)
     if not player or not player.player then return end
     if data.type == 'player' then
@@ -122,8 +198,9 @@ if StorageWeaponRules then
   end)
 
   lib.callback.register('pockit:grid:savePlayerLayout', function(source, snapshot)
+    local gridConfig = StorageGridConfig
     local inv, key, owner = layoutInventory(source, snapshot)
-    if not key or snapshot.owner ~= owner or type(snapshot.positions) ~= 'table' then return false end
+    if not gridConfig or not key or snapshot.owner ~= owner or type(snapshot.positions) ~= 'table' then return false end
     local before = readLayout(key)
     if snapshot.revision ~= before.revision then return { stale = true, layout = before } end
 
@@ -132,6 +209,10 @@ if StorageWeaponRules then
     end
 
     local seen, saved = {}, {}
+    local equipment = StorageEquipmentRules
+    local function isReserved(entry)
+      return equipment and inv.player and equipment.reserves(equipment.assignment(inv.owner, entry))
+    end
     local maxColumns = math.max(gridConfig.columns, gridConfig.defaults.width)
     local maxRows = inv.slots * gridConfig.defaults.height
     for index, position in ipairs(snapshot.positions) do
@@ -139,7 +220,7 @@ if StorageWeaponRules then
           or not gridCoordinate(position.x, maxColumns) or not gridCoordinate(position.y, maxRows) then return false end
       local slot = position.slot
       local item = inv.items[slot]
-      if not item or seen[slot] or position.name ~= item.name then return false end
+      if not item or seen[slot] or position.name ~= item.name or isReserved(item) then return false end
       seen[slot] = true
       local order = position.order or index
       if not gridCoordinate(order, 9007199254740990) then return false end
@@ -148,8 +229,8 @@ if StorageWeaponRules then
     end
 
     -- An optimistic or stale UI layout must not replace the last confirmed layout.
-    for slot in pairs(inv.items) do
-      if not Inventory.WalletSlots[slot] and not seen[slot] then return false end
+    for slot, entry in pairs(inv.items) do
+      if not Inventory.WalletSlots[slot] and not seen[slot] and not isReserved(entry) then return false end
     end
 
     if json.encode(before.positions) == json.encode(saved) then return { revision = before.revision } end
@@ -193,6 +274,7 @@ function server.setPlayerInventory(player, data)
                     :format(player.source, GetPlayerName(player.source)))
                 end
             else
+                if Items.ConvertLegacyMagazine(v) then migrated = true end
                 local item = Items(v.name)
 
                 if item then
@@ -217,7 +299,7 @@ function server.setPlayerInventory(player, data)
     if inv then
         if migrated then inv.changed = true end
         inv.player = server.setPlayerData(player)
-        Inventory.MoveLegacyDirtyMoney(inv)
+        Inventory.RestoreWalletItems(inv)
 
         repeat
             inv.player.ped = GetPlayerPed(player.source)
@@ -453,23 +535,25 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
 
     if switching then
         -- Keep the current inventory open until the destination passes the same checks.
-        if left.open ~= switching.from or (switching.to ~= true and (right and right.id or false) ~= switching.to) then return false end
+        if not StorageWindowEnabled or left.open ~= switching.from or
+            (switching.to ~= true and (right and right.id or false) ~= switching.to) then return false end
         left:closeInventory(true)
         Inventory.CloseAll(left, source)
         left.containerSlot = containerSlot
     end
 
     if not switching then
-        local migratedDirty = Inventory.MoveLegacyDirtyMoney(left)
-        if migratedDirty then
-            left:syncSlotsWithClients(migratedDirty, true)
+        local restoredWallet, pending = Inventory.RestoreWalletItems(left)
+        if restoredWallet then
+            left:syncSlotsWithClients(restoredWallet, true)
             if server.syncInventory then server.syncInventory(left) end
-        elseif migratedDirty == false and not left.legacyDirtyNotice then
-            left.legacyDirtyNotice = true
+        end
+        if pending and not left.legacyWalletNotice then
             TriggerClientEvent('ox_lib:notify', left.id, {
-                description = '旧財布のダーティを保管中です。所持品に空きを作って、インベントリを開き直してください。',
+                description = '旧財布のお金を保管中です。所持品に空きを作って、インベントリを開き直してください。',
             })
         end
+        left.legacyWalletNotice = pending
     end
 
     left:openInventory(right)
@@ -521,9 +605,7 @@ local windowTypes = {
     glovebox = true, dumpster = true, policeevidence = true,
 }
 
-if StorageWindowEnabled and StorageGrid then
-    require('modules.inventory.group_move')(Inventory, Items, TriggerEventHooks, getClosestStashCoords)
-end
+require('modules.inventory.group_move')(Inventory, Items, TriggerEventHooks, getClosestStashCoords)
 
 lib.callback.register('pockitStorageWindow:select', function(source, request)
     if not StorageWindowEnabled or type(request) ~= 'table' then return false end
@@ -541,8 +623,9 @@ lib.callback.register('pockitStorageWindow:select', function(source, request)
     return openInventory(source, request.inv, request.data, false, request)
 end)
 
-if StorageWindowEnabled then
+do
   lib.callback.register('pockitStorageWindow:nearby', function(source)
+    if not StorageWindowEnabled then return false end
     local player = Inventory(source)
     if not player or not player.player or not player.open or player.inspecting then return false end
     local ped = GetPlayerPed(source)
@@ -554,7 +637,7 @@ if StorageWindowEnabled then
   end)
 
   lib.callback.register('pockitStorageWindow:moveAll', function(source, windowId, direction)
-    if direction ~= 'toLeft' and direction ~= 'toRight' then return false end
+    if not StorageWindowEnabled or (direction ~= 'toLeft' and direction ~= 'toRight') then return false end
     local player = Inventory(source)
     if not player or not player.player or not player.open or player.inspecting then return false end
     local opened = player.open
@@ -568,7 +651,7 @@ if StorageWindowEnabled then
     local origin = GetEntityCoords(ped)
     local instance = Player(source).state.instance
     local function canAccess()
-      if Inventory(source) ~= player or player.open ~= opened or player.inspecting or
+      if not StorageWindowEnabled or Inventory(source) ~= player or player.open ~= opened or player.inspecting or
           GetPlayerPed(source) ~= ped or Player(source).state.instance ~= instance then return false end
       if not right then
         return GetVehiclePedIsIn(ped, false) == 0 and #(GetEntityCoords(ped) - origin) < shared.windowDistance
@@ -737,6 +820,10 @@ lib.callback.register('ox_inventory:useItem', function(source, itemName, slot, m
         end
 
         if item and data and data.count > 0 and data.name == item.name then
+            if item.weapon and StorageEquipmentRules and
+                not StorageEquipmentRules.isHandSlot(Inventory.IsEquipped(inventory, data)) then
+                return false
+            end
             local locks = {
                 ('inventory-%s:slot-%s'):format(inventory.id, slot),
             }

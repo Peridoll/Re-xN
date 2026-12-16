@@ -1,0 +1,1135 @@
+#root .inventory-wrapper {
+  --pokit-theme-text: #c1c2c5;
+  --pokit-theme-text-strong: #fff;
+  --pokit-theme-slot: #0c0c0c66;
+  --pokit-theme-control-hover: #0c0c0ccc;
+  --pokit-theme-menu: #22232c;
+  --pokit-theme-menu-hover: #33343f;
+  --pokit-theme-border: #0003;
+  --pokit-theme-focus: #fff6;
+
+  /* The stock grid is five 10.2vh by 10.42vh slots with 2px gaps. */
+  --pokit-panel-width: min(calc(51vh + 8px), calc((100vw - 14rem - 40px) / 2));
+  --pokit-slot-height: min(10.42vh, calc((var(--pokit-panel-width) - 8px) / 5 * 10.42 / 10.2));
+  --pokit-board-height: calc(5 * var(--pokit-slot-height) + 10px);
+  --pokit-panel-height: calc(var(--pokit-board-height) + 2rem);
+  --pokit-panel-padding: 0.4rem;
+  --pokit-wallet-height: 2.25rem;
+  --pokit-overlay-gap: 0.35rem;
+  --pokit-weight-size: 2rem;
+  --pokit-weight-space: calc(var(--pokit-weight-size) + var(--pokit-overlay-gap));
+  --pokit-tab-height: 2rem;
+  --pokit-tab-gap: 0.3rem;
+  --pokit-tab-rail-height: calc(2 * var(--pokit-tab-height) + var(--pokit-tab-gap));
+  --pokit-scrollbar: 6px;
+  --pokit-preview-height: clamp(4.5rem, 17vh, 10rem);
+  --pokit-preview-lower: clamp(1.6rem, 7.5vh, 5.25rem);
+  box-sizing: border-box;
+  padding-block-end: clamp(1rem, 5vh, 3.5rem);
+  position: relative;
+  display: grid;
+  grid-template:
+    "player controls destination" auto
+    / var(--pokit-panel-width) minmax(0, max-content) var(--pokit-panel-width);
+  gap: 20px;
+  place-content: center;
+  place-items: stretch;
+}
+
+.inventory-wrapper > :is(.inventory-grid-wrapper, .pockit-equipment, .pokit-window-library) {
+  grid-area: destination;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+}
+
+.inventory-wrapper > :is(.pockit-equipment, .pokit-window-library) {
+  position: absolute;
+  inset: 0;
+  padding: var(--pokit-panel-padding);
+}
+.inventory-wrapper > .pokit-window-library {
+  border: 1px inset var(--pokit-theme-border);
+  border-radius: 4px;
+  background: var(--pokit-theme-menu);
+}
+
+.inventory-wrapper > .inventory-grid-wrapper:first-child { grid-area: player; }
+.inventory-wrapper > .pokit-window-inactive { display: none !important; }
+
+#root .useful-controls-button { display: none; }
+
+.inventory-wrapper > .inventory-grid-wrapper { gap: 0; }
+
+.inventory-wrapper > .inventory-grid-wrapper > :first-child {
+  position: relative;
+  flex: none;
+}
+
+.inventory-wrapper .pokit-wallet {
+  position: absolute;
+  inset-block-end: calc(100% + var(--pokit-overlay-gap));
+  inset-inline-start: 0;
+  height: var(--pokit-wallet-height);
+  margin: 0;
+  width: min(13rem, 100%);
+}
+
+.inventory-wrapper .pokit-wallet-has-dirty {
+  width: min(26rem, 100%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pokit-overlay-gap);
+}
+
+.pokit-window-panel-anchor:has(> .pokit-window-weight) > .pokit-wallet {
+  max-width: calc(100% - var(--pokit-weight-space));
+}
+
+.inventory-wrapper .pokit-wallet-slot {
+  padding-block: 0.15rem;
+  overflow: hidden;
+}
+
+.pokit-wallet-card {
+  min-width: 0;
+  height: 100%;
+  perspective: 600px;
+  cursor: pointer;
+}
+
+.pokit-wallet-card:focus-visible { outline: 2px solid var(--pokit-theme-focus); outline-offset: 1px; }
+
+.pokit-wallet-plate {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 240ms ease;
+}
+
+.pokit-wallet-plate[data-bank="true"],
+.pokit-wallet-back { transform: rotateY(180deg); }
+
+.pokit-wallet-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.pokit-wallet-face[aria-hidden="true"] { pointer-events: none; }
+.pokit-wallet-face .pokit-wallet-slot { box-sizing: border-box; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) { .pokit-wallet-plate { transition: none; } }
+
+.inventory-wrapper .pokit-wallet-slot img { width: 1.2rem; }
+.inventory-wrapper .pokit-wallet-balance { min-width: 0; line-height: 1.15; }
+.inventory-wrapper .pokit-wallet-balance :is(span, strong) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pokit-window-panel-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 1.6rem;
+  padding-block-start: 0.2rem;
+  color: var(--pokit-theme-text);
+  font: 0.85rem Roboto, sans-serif;
+}
+
+.inventory-grid-wrapper:not(:first-child) > .pokit-window-panel-footer { flex-direction: row-reverse; }
+
+.pokit-window-panel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inventory-grid-wrapper:not(:first-child) .pokit-window-panel-name { text-align: right; }
+
+.pokit-window-weight {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: var(--pokit-overlay-gap);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: var(--pokit-weight-size);
+  height: var(--pokit-weight-size);
+  border-radius: 0.3rem;
+}
+
+.pokit-window-weight:focus-visible {
+  outline: 2px solid var(--pokit-theme-focus);
+  outline-offset: -2px;
+}
+
+.pokit-window-weight-value {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 0.25rem);
+  visibility: hidden;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--pokit-theme-border);
+  border-radius: 0.35rem;
+  color: var(--pokit-theme-text-strong);
+  background: var(--pokit-theme-menu);
+  font: 0.75rem Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pokit-window-weight:is(:hover, :focus-visible) > .pokit-window-weight-value { visibility: visible; }
+.pokit-window-weight svg { width: 1.5rem; height: 1.5rem; }
+
+.inventory-wrapper .inventory-grid-container {
+  flex: none;
+  min-height: 0;
+  height: var(--pokit-board-height);
+  align-content: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.inventory-wrapper :is(.pokit-window-tabs, .pokit-library-filters, .pokit-library-items)::-webkit-scrollbar {
+  width: var(--pokit-scrollbar);
+}
+
+.inventory-wrapper :is(.pokit-window-tabs, .pokit-library-filters, .pokit-library-items)::-webkit-scrollbar-thumb {
+  border-radius: 0.5rem;
+  background: #ffffff30;
+}
+
+.inventory-wrapper .inventory-grid-container:not(.pokit-grid-container) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: var(--pokit-slot-height);
+}
+
+.inventory-wrapper .inventory-grid-container.pokit-grid-container {
+  --pokit-cell-w: calc(
+    (var(--pokit-panel-width) - (var(--pokit-grid-columns, 10) - 1) * var(--pokit-gap, 1px))
+    / var(--pokit-grid-columns, 10)
+  );
+  --pokit-cell-h: calc(var(--pokit-cell-w) * 10.42 / 10.2);
+}
+
+.inventory-wrapper > .inventory-control {
+  grid-area: controls;
+  align-self: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-height: var(--pokit-board-height);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.inventory-wrapper .inventory-control .inventory-control-wrapper {
+  display: grid;
+  align-items: start;
+  justify-content: stretch;
+  width: 100%;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.inventory-wrapper .inventory-control :is(.inventory-control-input, .inventory-control-button) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.3rem 0.25rem;
+  transition: background-color 120ms ease-out;
+}
+
+.inventory-wrapper .inventory-control-wrapper > .inventory-control-button:first-of-type {
+  min-height: 2.55rem;
+  font-size: 1rem;
+}
+
+.inventory-wrapper .inventory-control .pokit-quantity .inventory-control-input {
+  box-sizing: content-box;
+  justify-self: start;
+  width: auto;
+  max-width: calc(100% - 16px);
+  padding-inline: 8px;
+  font-size: 1rem;
+}
+
+.inventory-wrapper .inventory-control :is(.inventory-control-input, .inventory-control-button):focus-visible {
+  outline: 2px solid var(--pokit-theme-focus);
+  outline-offset: 1px;
+}
+
+.pokit-window-tabs {
+  grid-area: destination;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(100% + var(--pokit-overlay-gap));
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: var(--pokit-tab-rail-height);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  gap: var(--pokit-tab-gap);
+}
+
+.inventory-wrapper:has(> .inventory-grid-wrapper:not(:first-child, .pokit-window-inactive) > .pokit-window-panel-anchor > .pokit-window-weight) > .pokit-window-tabs {
+  inset-inline-end: var(--pokit-weight-space);
+}
+
+.pokit-window-tabs button {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: min(10rem, 100%);
+  height: var(--pokit-tab-height);
+  padding: 0 0.7rem;
+  overflow: hidden;
+  border: 1px inset var(--pokit-theme-border);
+  border-radius: 4px;
+  clip-path: polygon(0 0, calc(100% - 0.3rem) 0, 100% 0.3rem, 100% 100%, 0 100%);
+  color: var(--pokit-theme-text);
+  background: var(--pokit-theme-slot);
+  font: 500 0.81rem / 1.2 Roboto, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pokit-window-tabs button:hover { color: var(--pokit-theme-text-strong); background: var(--pokit-theme-control-hover); }
+
+.pokit-window-tabs button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--pokit-theme-focus);
+  color: var(--pokit-theme-text-strong);
+  background: var(--pokit-theme-menu-hover);
+}
+
+.pokit-window-tabs button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--pokit-theme-focus);
+}
+
+.pokit-window-tabs button[aria-disabled="true"] { cursor: wait; }
+
+.pokit-window-switching > :is(.inventory-grid-wrapper, .pockit-equipment),
+.pokit-window-switching > :is(.inventory-grid-wrapper, .pockit-equipment) * { pointer-events: none !important; }
+
+.pokit-window-status {
+  position: absolute;
+  grid-area: destination;
+  right: 0.4rem;
+  bottom: 0.35rem;
+  z-index: 2;
+  pointer-events: none;
+  padding: 0.35rem 0.55rem;
+  border: 1px inset var(--pokit-theme-border);
+  border-radius: 4px;
+  color: var(--pokit-theme-text);
+  background: var(--pokit-theme-menu);
+  font-size: 0.77rem;
+}
+
+.pokit-window-footer {
+  grid-area: destination;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + var(--pokit-overlay-gap));
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.pokit-window-item-preview {
+  grid-area: controls;
+  position: absolute;
+  z-index: 3;
+  inset-inline-start: 50%;
+  inset-block-end: calc(100% - var(--pokit-preview-lower));
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: min(calc(100% + 1.25rem), 12rem);
+  height: var(--pokit-preview-height);
+  margin-inline: auto;
+  transform: translateX(-50%);
+  font: 0.75rem Roboto, sans-serif;
+  pointer-events: none;
+}
+
+.pokit-item-preview-target,
+.pokit-window-item-preview::before {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(100%, var(--pokit-preview-height));
+  aspect-ratio: 1;
+}
+
+.pokit-item-preview-target {
+  clip-path: circle(50%);
+  pointer-events: auto;
+}
+
+.pokit-window-item-preview:is(.pokit-item-preview-over, .pokit-item-preview-library-over)::before {
+  content: "";
+  border: 1px solid #e7c267;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e7c2670a 50%, #e7c2672e 100%);
+  box-shadow: 0 0 0.85rem #e7c26766, inset 0 0 0.55rem #e7c2673d;
+  pointer-events: none;
+}
+
+.pokit-item-preview-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0.25rem 0.35rem;
+  border: 0;
+  border-radius: inherit;
+  color: var(--pokit-theme-text-strong);
+  background: transparent;
+  cursor: zoom-in;
+  pointer-events: auto;
+}
+
+body:is(.inv-dragging, :has(.pokit-library-drag:not([hidden]))) .pokit-item-preview-card {
+  pointer-events: none;
+}
+
+.pokit-item-preview-card img {
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pokit-item-preview-card span {
+  grid-row: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px #000, 0 1px 6px #000;
+  white-space: nowrap;
+}
+
+.pokit-item-preview-actions {
+  position: absolute;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  min-width: max-content;
+  padding: 0.2rem;
+  border: 1px solid var(--pokit-theme-focus);
+  border-radius: 0.4rem;
+  background: var(--pokit-theme-menu);
+  pointer-events: auto;
+}
+
+.pokit-item-preview-actions button {
+  padding: 0.42rem 0.6rem;
+  border: 0;
+  border-radius: 0.24rem;
+  color: var(--pokit-theme-text-strong);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pokit-item-preview-actions button:hover { background: var(--pokit-theme-menu-hover); }
+.pokit-window-item-preview button:focus-visible { outline: 2px solid var(--pokit-theme-focus); outline-offset: -2px; }
+.pokit-window-item-preview [hidden] { display: none; }
+
+.pokit-item-preview-fullscreen {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(86vw, 42rem);
+  height: min(72vh, 34rem);
+  margin: auto;
+  padding: clamp(0.6rem, 2vh, 1.5rem);
+  border: 1px solid #ffffff26;
+  border-radius: 0.65rem;
+  color: #f5f5f7;
+  background: #141517f5;
+  font: 1rem Roboto, sans-serif;
+}
+
+.pokit-item-preview-fullscreen[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.pokit-item-preview-fullscreen::backdrop { background: #000b; }
+.pokit-item-preview-viewport {
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.pokit-item-preview-viewport.pokit-item-preview-panning { cursor: grabbing; }
+
+.pokit-item-preview-viewport img {
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+.pokit-item-preview-fullscreen p { grid-row: 2; margin: 0; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.pokit-item-preview-fullscreen button {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  color: inherit;
+  background: #22232c;
+  cursor: pointer;
+}
+.pokit-item-preview-fullscreen button:hover { background: #33343f; }
+
+.pokit-window-find {
+  grid-area: player;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(100% + var(--pokit-wallet-height) + 2 * var(--pokit-overlay-gap));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 0fr);
+  align-items: center;
+  min-width: 0;
+  max-width: 22rem;
+  transition: grid-template-columns 150ms ease-out;
+}
+
+.pokit-window-find-expanded { grid-template-columns: 2rem minmax(0, 1fr); }
+
+.pokit-window-search-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+
+.pokit-window-find-expanded .pokit-window-search-fields {
+  padding-inline-start: 0.35rem;
+  opacity: 1;
+}
+
+.pokit-window-find input,
+.pokit-window-find button,
+.pokit-window-library button {
+  min-width: 0;
+  padding: 0.42rem 0.58rem;
+  border: 1px inset var(--pokit-theme-border);
+  border-radius: 4px;
+  color: var(--pokit-theme-text-strong);
+  background: var(--pokit-theme-slot);
+  font: inherit;
+}
+
+.pokit-window-find input::placeholder { color: var(--pokit-theme-text); }
+.inventory-wrapper :is(.pokit-window-find input, .pokit-window-find button, .pokit-window-library button):focus-visible {
+  outline: 2px solid var(--pokit-theme-focus);
+  outline-offset: -2px;
+}
+.pokit-window-find button,
+.pokit-window-library button { cursor: pointer; }
+.pokit-window-find button:hover,
+.pokit-window-library button:hover,
+.pokit-window-library button[aria-pressed="true"] { background: var(--pokit-theme-menu-hover); }
+
+.pokit-window-find .pokit-window-search-toggle {
+  box-sizing: border-box;
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.pokit-window-search-toggle::before {
+  position: absolute;
+  top: 0.43rem;
+  left: 0.43rem;
+  width: 0.64rem;
+  height: 0.64rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  content: "";
+}
+
+.pokit-window-search-toggle::after {
+  position: absolute;
+  top: 1.14rem;
+  left: 1.12rem;
+  width: 0.44rem;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+  transform-origin: left center;
+  content: "";
+}
+
+.pokit-window-search-fields button { white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pokit-window-find,
+  .pokit-window-search-fields { transition: none; }
+}
+
+.inventory-wrapper .pokit-search-muted {
+  filter: grayscale(1) !important;
+  opacity: 0.34 !important;
+}
+
+.inventory-slot.pokit-search-match,
+.pokit-search-match > .inventory-slot {
+  box-shadow: inset 0 0 0 2px #e7c267;
+}
+
+.pokit-group-selection,
+.pokit-group-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.pokit-group-selection {
+  box-sizing: border-box;
+  border: 1px solid #e7c267;
+  background: #e7c26726;
+}
+
+.pokit-group-selected { opacity: 0.55; }
+
+.pokit-group-item {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #ffad9a;
+  background-color: #7d3126c9;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: min(72%, 7vh) auto;
+}
+
+.pokit-group-valid .pokit-group-item {
+  border-color: #e7c267;
+  background-color: #51472ac9;
+}
+
+.pokit-window-admin-control {
+  --pokit-admin-button-size: 2.4rem;
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.pokit-window-icon {
+  width: 1.18rem;
+  height: 1.18rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.pokit-window-admin-control button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--pokit-admin-button-size, 2.4rem);
+  height: var(--pokit-admin-button-size, 2.4rem);
+  padding: 0;
+  border: 1px inset var(--pokit-theme-border);
+  border-radius: 0.45rem;
+  color: var(--pokit-theme-text);
+  background: var(--pokit-theme-menu);
+  cursor: pointer;
+}
+
+.pokit-window-admin-control button:hover { background: var(--pokit-theme-menu-hover); }
+.pokit-window-admin-control button:focus-visible { outline: 2px solid var(--pokit-theme-focus); outline-offset: -2px; }
+
+.pokit-window-admin-control .pokit-window-admin-toggle {
+  z-index: 1;
+  border-radius: 50%;
+}
+
+.pokit-window-admin-control button:is([aria-pressed="true"], :active) {
+  border-color: #71ce94;
+  background: #245038;
+  color: #e7fff0;
+  box-shadow: 0 0 0.45rem #71ce9450;
+}
+
+.pokit-window-admin-control button[aria-pressed="true"]:hover { background: #2e6747; }
+
+.pokit-window-admin-tray {
+  width: max-content;
+  max-width: 0;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-width 190ms ease, opacity 150ms ease;
+}
+
+.pokit-window-admin-active .pokit-window-admin-tray {
+  max-width: 10rem;
+  opacity: 1;
+}
+
+.pokit-window-admin-actions {
+  display: flex;
+  min-width: 0;
+  gap: 0.25rem;
+  padding-inline: 0.3rem;
+  transform: translateX(-0.6rem);
+  transition: transform 190ms ease;
+}
+
+.pokit-window-admin-active .pokit-window-admin-actions { transform: translateX(0); }
+
+.inventory-wrapper .pokit-window-admin-trash {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  grid-area: 1 / 1 / 2 / -1;
+  inset-inline: 0;
+  inset-block-start: calc(100% + var(--pokit-overlay-gap));
+  z-index: 2;
+  width: 4.5rem;
+  height: 3.25rem;
+  margin-inline: auto;
+  border-radius: 0.8rem;
+  color: #ffc4bbad;
+}
+
+.pokit-window-admin-trash .pokit-window-icon { width: 2.55rem; height: 2.55rem; }
+
+.inventory-wrapper .pokit-window-admin-trash.pokit-window-admin-trash-target {
+  background: #7d312638;
+  color: #ffd0c7;
+  filter: drop-shadow(0 0 0.35rem #ffad9a88);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pokit-window-admin-tray,
+  .pokit-window-admin-actions { transition: none; }
+}
+
+.pokit-window-library {
+  --pokit-library-border: color-mix(in srgb, var(--pokit-theme-text) 17%, transparent);
+  --pokit-library-accent: #e7c267;
+  --pokit-library-rail: 2.5rem;
+  display: grid;
+  grid-template:
+    "toolbar toolbar" auto
+    "filters items" minmax(0, 1fr)
+    "hint hint" auto
+    / var(--pokit-library-rail) minmax(0, 1fr);
+  gap: 0.45rem;
+  color: var(--pokit-theme-text);
+  font: 0.78rem Roboto, sans-serif;
+}
+
+.inventory-wrapper > .pokit-window-library {
+  padding: 0.55rem;
+  border: 1px solid var(--pokit-library-border);
+  border-radius: 0.65rem;
+  background: linear-gradient(155deg, var(--pokit-theme-menu-hover), var(--pokit-theme-menu) 68%);
+}
+
+.pokit-window-library [hidden] { display: none !important; }
+
+.pokit-library-toolbar {
+  grid-area: toolbar;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pokit-library-resource-picker {
+  position: relative;
+  z-index: 3;
+  width: min(100%, 14rem);
+  min-width: 0;
+}
+
+.pokit-window-library .pokit-library-resource-toggle {
+  display: flex;
+  width: 100%;
+  height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.2rem 0.42rem;
+  border: 1px solid var(--pokit-library-border);
+}
+.pokit-library-resource-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pokit-library-resource-toggle svg { flex: none; width: 0.95rem; height: 0.95rem; }
+
+.pokit-library-menu {
+  position: absolute;
+  display: grid;
+  box-sizing: border-box;
+  padding: 0.2rem;
+  border: 1px solid var(--pokit-library-border);
+  border-radius: 0.42rem;
+  background: var(--pokit-theme-menu);
+  box-shadow: 0 0.35rem 0.85rem #0006;
+}
+
+.pokit-library-resource-menu {
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-start: 0;
+  width: max-content;
+  min-width: 100%;
+  max-width: var(--pokit-panel-width);
+  max-height: 10rem;
+  overflow: auto;
+}
+
+.pokit-library-item-menu { z-index: 4; width: max-content; max-width: 100%; }
+
+.pokit-window-library .pokit-library-menu button {
+  min-height: 1.7rem;
+  padding: 0.28rem 0.4rem;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pokit-window-library .pokit-library-menu button:hover,
+.pokit-window-library .pokit-library-menu button[aria-pressed="true"] {
+  border-color: var(--pokit-library-border);
+  background: var(--pokit-theme-control-hover);
+}
+
+.pokit-library-toolbar :is(.pokit-library-reload, .pokit-library-favorites) {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--pokit-library-border);
+}
+.pokit-library-reload:disabled { opacity: 0.45; cursor: wait; }
+.pokit-window-library .pokit-library-favorites { color: var(--pokit-library-accent); }
+.pokit-library-favorites[aria-pressed="true"] svg {
+  fill: var(--pokit-library-accent);
+  stroke: var(--pokit-library-accent);
+}
+.pokit-library-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pokit-library-hint { grid-area: hint; font-size: 0.69rem; }
+
+.pokit-library-filters,
+.pokit-library-items {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pokit-library-filters {
+  grid-area: filters;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.2rem;
+  border: 1px solid var(--pokit-library-border);
+  border-radius: 0.42rem;
+  background: var(--pokit-theme-slot);
+}
+
+.pokit-window-library .pokit-library-filters button {
+  display: grid;
+  flex: none;
+  height: 1.95rem;
+  padding: 0;
+  place-items: center;
+  border-color: transparent;
+  background: transparent;
+}
+
+.pokit-window-library .pokit-library-filters button:hover {
+  border-color: var(--pokit-library-border);
+  background: var(--pokit-theme-menu-hover);
+}
+
+.pokit-window-library .pokit-library-filters button[aria-pressed="true"] {
+  border-color: var(--pokit-library-accent);
+  color: var(--pokit-library-accent);
+  background: color-mix(in srgb, var(--pokit-library-accent) 14%, var(--pokit-theme-menu));
+}
+
+.pokit-library-category-tip {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: calc(var(--pokit-library-rail) + 0.85rem);
+  max-width: calc(100% - var(--pokit-library-rail) - 1.5rem);
+  padding: 0.24rem 0.4rem;
+  transform: translateY(-50%);
+  border: 1px solid var(--pokit-library-border);
+  border-radius: 0.3rem;
+  color: var(--pokit-theme-text-strong);
+  background: var(--pokit-theme-menu);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.pokit-library-items {
+  grid-area: items;
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pokit-window-library:has(.pokit-library-filters[hidden]) .pokit-library-items { grid-column: 1 / -1; }
+
+.pokit-library-item {
+  display: grid;
+  grid-template-columns: 2.15rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.12rem 0.4rem 0.12rem 0.25rem;
+  border: 1px solid var(--pokit-library-border);
+  border-radius: 0.36rem;
+  color: var(--pokit-theme-text-strong);
+  background: var(--pokit-theme-slot);
+  cursor: grab;
+  user-select: none;
+}
+
+.pokit-library-item:hover,
+.pokit-library-item:focus-visible {
+  border-color: var(--pokit-library-accent);
+  background: var(--pokit-theme-menu-hover);
+  outline: none;
+}
+.pokit-library-item:active { cursor: grabbing; }
+.pokit-library-thumbnail { display: block; width: 2.15rem; height: 2.15rem; }
+.pokit-library-thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pokit-library-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pokit-library-item .pokit-library-item-star { width: 0.85rem; height: 0.85rem; fill: var(--pokit-library-accent); stroke: var(--pokit-library-accent); }
+.pokit-library-empty {
+  margin: 0;
+  padding: 0.8rem 0.35rem;
+  border: 1px dashed var(--pokit-library-border);
+  border-radius: 0.42rem;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .inventory-wrapper .pokit-wallet-has-dirty .pokit-wallet-slot { gap: 0.2rem; padding-inline: 0.2rem; }
+  .inventory-wrapper .pokit-wallet-has-dirty img { width: 0.8rem; }
+  .pokit-window-library { --pokit-library-rail: 1.95rem; gap: 0.26rem; }
+  .inventory-wrapper > .pokit-window-library { padding: 0.32rem; }
+  .pokit-library-toolbar :is(.pokit-library-reload, .pokit-library-favorites) { width: 1.45rem; }
+  .pokit-library-count { font-size: 0.66rem; }
+}
+
+.pokit-library-drag {
+  position: fixed;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.5rem;
+  color: #fff;
+  background: #22232c;
+  border-radius: 4px;
+  font: 0.78rem Roboto, sans-serif;
+  pointer-events: none;
+}
+
+.pokit-library-drag[hidden] { display: none; }
+.pokit-library-drag img { width: 1.7rem; height: 1.7rem; object-fit: contain; }
+.inventory-slot.pokit-library-drop,
+.pokit-library-drop > .inventory-slot { box-shadow: inset 0 0 0 2px #e7c267; }
+
+.pokit-library-rename {
+  width: min(23rem, 85vw);
+  padding: 1rem;
+  color: #fff;
+  background: #22232c;
+  border: 1px solid #ffffff26;
+  border-radius: 6px;
+  font: 0.85rem Roboto, sans-serif;
+}
+
+.pokit-library-rename::backdrop { background: #0005; }
+.pokit-library-rename form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.pokit-library-rename label { display: grid; width: 100%; gap: 0.4rem; margin-bottom: 0.35rem; }
+.pokit-library-rename input,
+.pokit-library-rename textarea,
+.pokit-library-rename button {
+  min-width: 0;
+  padding: 0.4rem 0.58rem;
+  color: #fff;
+  background: #33343f;
+  border: 1px solid #ffffff26;
+  border-radius: 4px;
+  font: inherit;
+}
+.pokit-library-rename button { cursor: pointer; }
+
+.pokit-library-description { width: min(30rem, 85vw); }
+.pokit-library-description h2 { margin: 0 0 0.65rem; font-size: 1rem; overflow-wrap: anywhere; }
+.pokit-library-description textarea { box-sizing: border-box; width: 100%; max-height: 36vh; resize: vertical; }
+.pokit-library-description [role="status"] { width: 100%; color: #ffc2a3; }
+.pokit-library-description [role="status"]:empty { display: none; }
+
+.pokit-grid-settings {
+  width: min(19rem, 90vw);
+  padding: 1rem;
+  color: #e1e1e1;
+  background: #22232c;
+  border: 1px solid #555663;
+  border-radius: 5px;
+  font: 0.9rem Roboto, sans-serif;
+}
+
+.pokit-grid-settings::backdrop { background: #0008; }
+.pokit-grid-settings form { display: grid; gap: 0.75rem; }
+.pokit-grid-settings h2 { font-size: 1.05rem; }
+.pokit-grid-settings label { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; }
+.pokit-grid-settings input[type="number"] { min-width: 0; width: 7rem; padding: 0.3rem; }
+.pokit-grid-settings-cells { display: grid; grid-template-columns: repeat(3, 2.25rem); gap: 0.25rem; }
+.pokit-grid-settings button {
+  padding: 0.35rem 0.6rem;
+  color: inherit;
+  background: #30313d;
+  border: 1px solid #555663;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.pokit-grid-settings-cells button { aspect-ratio: 1; }
+.pokit-grid-settings-cells button[aria-pressed="true"] { background: #3d887a; border-color: #8dd2c4; }
+.pokit-grid-settings [role="status"]:empty { display: none; }
+.pokit-grid-settings footer { display: flex; justify-content: flex-end; gap: 0.45rem; }
+
+@media (max-height: 480px) {
+  #root .inventory-wrapper { padding-top: 1rem; }
+}
+
+@media (max-width: 760px) and (min-height: 500px), (max-width: 525px) and (min-height: 400px) {
+  #root .inventory-wrapper {
+    --pokit-panel-width: calc((100vw - 1.8rem) / 2);
+    --pokit-tab-height: 1.75rem;
+    --pokit-weight-size: 1.75rem;
+    --pokit-before-boards: max(var(--pokit-tab-rail-height), calc(2rem + var(--pokit-wallet-height) + 2 * var(--pokit-overlay-gap)));
+    --pokit-control-height: 9.75rem;
+    --pokit-preview-height: clamp(4rem, 11vh, 5.75rem);
+    --pokit-board-height: min(calc(5 * var(--pokit-slot-height) + 10px), calc(100vh - var(--pokit-preview-height) - var(--pokit-before-boards) - var(--pokit-control-height) - 5.5rem));
+    padding-block: 0 0.65rem;
+    grid-template:
+      "preview preview" var(--pokit-preview-height)
+      ". ." var(--pokit-before-boards)
+      "player destination" auto
+      "controls controls" var(--pokit-control-height)
+      ". footer" 2.4rem
+      / repeat(2, var(--pokit-panel-width));
+    gap: 0.55rem 0.5rem;
+  }
+
+  .pokit-window-tabs button {
+    padding-inline: 0.55rem;
+    font-size: 0.72rem;
+  }
+
+  .inventory-wrapper > .inventory-control {
+    align-self: start;
+    max-height: var(--pokit-control-height);
+  }
+
+  .pokit-window-footer { grid-area: footer; position: static; padding-inline-start: 1.4rem; }
+  .pokit-window-item-preview {
+    grid-area: preview;
+    position: relative;
+    inset: 0.45rem auto auto;
+    width: min(100%, 12rem);
+    transform: none;
+  }
+  .pokit-window-admin-control { --pokit-admin-button-size: 1.85rem; }
+  .inventory-wrapper .pokit-window-admin-trash {
+    grid-area: 5 / 1 / 6 / -1;
+    inset-block-start: 0;
+    width: 3.2rem;
+    height: 2.4rem;
+  }
+  .pokit-window-admin-trash .pokit-window-icon { width: 2rem; height: 2rem; }
+
+  .inventory-wrapper .inventory-control .inventory-control-wrapper {
+    grid-template-columns: minmax(5.7rem, 1.55fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .inventory-wrapper .inventory-control .pokit-quantity-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .inventory-wrapper .inventory-control .pokit-quantity-button { min-height: 1.4rem; }
+
+  .pokit-window-search-fields :is(input, button) {
+    padding-inline: 0.25rem;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .pokit-window-admin-control { --pokit-admin-button-size: 1.65rem; }
+  .pokit-window-admin-actions { gap: 0.18rem; padding-inline: 0.2rem; }
+  .pokit-window-icon { width: 1.05rem; height: 1.05rem; }
+  .pokit-window-panel-footer { gap: 0.25rem; font-size: 0.73rem; }
+  .pokit-window-weight-value { font-size: 0.65rem; }
+  .pokit-window-weight svg { width: 1.2rem; height: 1.2rem; }
+}

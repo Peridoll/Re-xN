@@ -1,0 +1,83 @@
+.aimrk-reload {
+  position: fixed;
+  z-index: 12000;
+  left: 50%;
+  bottom: clamp(6rem, 12vh, 11rem);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.18rem;
+  box-sizing: border-box;
+  width: 7.4rem;
+  padding: 0.28rem 0.85rem 0.55rem;
+  color: var(--ptech-theme-text, #f1f2f3);
+  background: var(--ptech-theme-panel, rgb(17 19 22 / 88%));
+  border: 1px solid var(--ptech-theme-border, rgb(255 255 255 / 15%));
+  border-radius: var(--ptech-theme-radius, 9px);
+  box-shadow: 0 5px 18px rgb(0 0 0 / 26%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.aimrk-reload[hidden] { display: none; }
+
+.aimrk-reload-stage {
+  position: relative;
+  width: 4.6rem;
+  height: 3.8rem;
+}
+
+.aimrk-reload-magazine {
+  position: absolute;
+  left: 49%;
+  bottom: -0.1rem;
+  width: 3.1rem;
+  height: 3.1rem;
+  object-fit: contain;
+  transform: translateX(-50%) rotate(-37deg);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 55%));
+}
+
+.aimrk-reload-round {
+  position: absolute;
+  z-index: 1;
+  left: 47%;
+  top: 1.04rem;
+  width: 0.36rem;
+  height: 0.93rem;
+  opacity: 0;
+  border-radius: 1px 1px 50% 50% / 1px 1px 29% 29%;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 44%), transparent 29%, rgb(255 252 202 / 58%) 49%, transparent 68%, rgb(0 0 0 / 39%)),
+    linear-gradient(#684b24 0 12%, #d4aa56 12% 69%, #b17445 69% 100%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 55%);
+  will-change: transform, opacity;
+}
+
+.aimrk-reload-count {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.aimrk-reload-track {
+  width: 100%;
+  height: 2px;
+  margin-top: 0.13rem;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ptech-theme-border, rgb(255 255 255 / 16%));
+}
+
+.aimrk-reload-fill {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: var(--ptech-theme-accent, #d9b675);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aimrk-reload-round { visibility: hidden; }
+}

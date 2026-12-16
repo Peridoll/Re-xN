@@ -1,27 +1,11 @@
 (() => {
   window.pokitInventoryFetch = window.fetch.bind(window);
   const resourceName = window.GetParentResourceName?.();
+  const revision = new URL(window.location.href).searchParams.get("windowUi");
   let reportingReady = false;
   let inventoryOpen = false;
   let quickMoveHeld = false;
   let quickMoveReport = Promise.resolve();
-  let clothingImages = {};
-
-  window.pokitClothingImage = (entry) => {
-    if (entry?.name !== "pokit_clothing") return;
-    const piece = entry.metadata?.pokitClothing;
-    if (piece?.slot === "legs") return clothingImages.pants;
-    if (piece?.slot !== "torso" || !Array.isArray(piece.variations)) return;
-
-    let hasInner = false;
-    for (const variation of piece.variations) {
-      if (variation?.kind !== "component") continue;
-      if (variation.id === 11) return;
-      if (variation.id === 8) hasInner = true;
-    }
-    if (hasInner) return clothingImages.inner;
-  };
-
   function setQuickMoveHeld(held) {
     if (!resourceName || quickMoveHeld === held) return;
     quickMoveHeld = held;
@@ -66,23 +50,41 @@
 
   const loaded = new Set();
   window.addEventListener("message", ({ data }) => {
-    if (data?.action === "init") clothingImages = data.data?.clothingImages || {};
     if (data?.action === "setupInventory") inventoryOpen = true;
     if (data?.action === "closeInventory") {
       inventoryOpen = false;
       setQuickMoveHeld(false);
     }
-    if (data?.action !== "pockitStorage:modules") return;
+    if (data?.action !== "pockitStorage:modules" || (data.revision ?? null) !== revision) return;
     for (const [name, resource] of Object.entries(data.data || {})) {
-      if (!["grid", "equipment", "window"].includes(name) || resource !== `ptech_pokit_storage_${name}` || loaded.has(resource)) continue;
+      if (!["grid", "equipment", "window"].includes(name) || resource !== `ptech_pokit_${name}` || loaded.has(resource)) continue;
+      const options = window.pokitStorageUi;
+      if (options && !(name === "grid" ? options.grid : options.window)) continue;
       loaded.add(resource);
       const base = `https://cfx-nui-${resource}/web/index`;
+      const version = data.revision ? `?v=${encodeURIComponent(data.revision)}` : "";
+      let pendingAssets = 2;
+      const timeout = window.setTimeout(() => recover("Storage assets timed out"), 7500);
+      function recover(error) {
+        window.clearTimeout(timeout);
+        window.pokitStorageRecover?.(name, error);
+      }
+      function assetReady() {
+        if (--pendingAssets === 0) window.clearTimeout(timeout);
+      }
       const style = document.createElement("link");
       style.rel = "stylesheet";
-      style.href = `${base}.css`;
+      style.href = `${base}.css${version}`;
+      style.addEventListener("error", recover);
+      style.addEventListener("load", assetReady);
       document.head.append(style);
       const script = document.createElement("script");
-      script.src = `${base}.js`;
+      script.src = `${base}.js${version}`;
+      script.addEventListener("error", recover);
+      script.addEventListener("load", () => {
+        if (name === "grid" && !window.pokitGrid?.layout) recover("Grid did not initialize");
+        else assetReady();
+      });
       document.body.append(script);
     }
   });

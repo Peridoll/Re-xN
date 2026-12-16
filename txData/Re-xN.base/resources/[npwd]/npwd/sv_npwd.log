@@ -2033,3 +2033,259 @@
 {"level":"info","message":"Executed query (SELECT id FROM npwd_marketplace_listings WHERE identifier = ? [\"B5D945E1\"]) in 9.4206ms'","module":"DBInterface","timestamp":"2026-12-15T14:54:24.366Z"}
 {"level":"info","message":"Executed query (DELETE FROM npwd_marketplace_listings WHERE identifier = ? AND reported = 0 [\"B5D945E1\"]) in 2.8359ms'","module":"DBInterface","timestamp":"2026-12-15T14:54:24.369Z"}
 {"level":"info","message":"Unloaded NPWD Player, source: (1)","module":"player","timestamp":"2026-12-15T14:54:24.369Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T04:40:10.398Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T04:40:10.399Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T04:40:10.400Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T04:40:10.404Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T04:40:10.404Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T04:40:10.404Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T04:40:11.711Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T04:40:11.713Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 98.5065ms'","module":"DBInterface","timestamp":"2026-12-16T04:40:11.810Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 10.6214ms'","module":"DBInterface","timestamp":"2026-12-16T04:40:11.821Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T04:40:11.821Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T04:43:10.738Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T04:43:10.738Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T04:43:10.739Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T04:43:10.743Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T04:43:10.743Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T04:43:10.744Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T04:43:11.205Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T04:43:11.207Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 62.2064ms'","module":"DBInterface","timestamp":"2026-12-16T04:43:11.268Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 14.8181ms'","module":"DBInterface","timestamp":"2026-12-16T04:43:11.283Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T04:43:11.283Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T05:06:21.424Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T05:06:21.425Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T05:06:21.425Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T05:06:21.426Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T05:06:21.426Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T05:06:21.426Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T05:06:21.426Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T05:06:21.426Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T05:06:21.426Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T05:06:21.430Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T05:06:21.430Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T05:06:21.430Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T05:06:21.882Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T05:06:21.884Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 56.961ms'","module":"DBInterface","timestamp":"2026-12-16T05:06:21.939Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 14.0576ms'","module":"DBInterface","timestamp":"2026-12-16T05:06:21.954Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T05:06:21.954Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T05:13:21.993Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T05:13:21.993Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T05:13:21.994Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T05:13:21.994Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T05:13:21.994Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T05:13:21.994Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T05:13:21.995Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T05:13:21.995Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T05:13:21.995Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T05:13:21.999Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T05:13:21.999Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T05:13:21.999Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T05:13:22.449Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T05:13:22.450Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 53.3987ms'","module":"DBInterface","timestamp":"2026-12-16T05:13:22.503Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 9.7357ms'","module":"DBInterface","timestamp":"2026-12-16T05:13:22.513Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T05:13:22.513Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T05:16:50.201Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T05:16:50.201Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T05:16:50.202Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T05:16:50.202Z"}
+{"level":"silly","message":"netPromise > npwd:fetchTweets > RequestObj","module":"events","timestamp":"2026-12-16T05:16:50.287Z"}
+{"level":"silly","message":{"data":{"pageId":0},"source":1},"module":"events","timestamp":"2026-12-16T05:16:50.287Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 4.0308ms'","module":"DBInterface","timestamp":"2026-12-16T05:16:50.291Z"}
+{"level":"info","message":"Executed query (\n        SELECT \n  npwd_twitter_tweets.id,\n  npwd_twitter_tweets.identifier,\n  npwd_twitter_profiles.id AS profile_id,\n  npwd_twitter_profiles.profile_name,\n  npwd_twitter_profiles.avatar_url,\n  npwd_twitter_tweets.likes,\n  npwd_twitter_tweets.visible,\n  IFNULL(COALESCE(retweets.message, npwd_twitter_tweets.message), '') AS message,\n  IFNULL(COALESCE(retweets.images, npwd_twitter_tweets.images), '') AS images,\n  npwd_twitter_tweets.retweet IS NOT NULL AS isRetweet,\n  retweets.id AS retweetId,\n  retweets_profiles.profile_name AS retweetProfileName,\n  retweets_profiles.avatar_url AS retweetAvatarUrl,\n  npwd_twitter_likes.id IS NOT NULL AS isLiked,\n  npwd_twitter_reports.id IS NOT NULL AS isReported,\n  npwd_twitter_tweets.createdAt,\n  npwd_twitter_tweets.updatedAt,\n  TIME_TO_SEC(TIMEDIFF( NOW(), npwd_twitter_tweets.createdAt)) AS seconds_since_tweet\n\n        FROM npwd_twitter_tweets\n                 LEFT OUTER JOIN npwd_twitter_profiles\n                                 ON npwd_twitter_tweets.identifier = npwd_twitter_profiles.identifier\n                 LEFT OUTER JOIN npwd_twitter_likes ON npwd_twitter_tweets.id = npwd_twitter_likes.tweet_id AND\n                                                       npwd_twitter_likes.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_reports ON npwd_twitter_tweets.id = npwd_twitter_reports.tweet_id AND\n                                                         npwd_twitter_reports.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_tweets AS retweets ON retweets.id = npwd_twitter_tweets.retweet\n                 LEFT OUTER JOIN npwd_twitter_profiles AS retweets_profiles\n                                 ON retweets.identifier = retweets_profiles.identifier\n        WHERE npwd_twitter_tweets.visible = 1\n        ORDER BY id DESC\n        LIMIT ? OFFSET ?\n\t\t [2,2,\"25\",\"0\"]) in 3.9703ms'","module":"DBInterface","timestamp":"2026-12-16T05:16:50.295Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchTweets:8f490361-c167-4170-a66d-191a7c0f5964 (8.8177ms), Data >>","module":"events","timestamp":"2026-12-16T05:16:50.295Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T05:16:50.296Z"}
+{"level":"silly","message":"netPromise > npwd:getOrCreateTwitterProfile > RequestObj","module":"events","timestamp":"2026-12-16T05:16:50.338Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:16:50.338Z"}
+{"level":"silly","message":"netPromise > phone:getMyProfile > RequestObj","module":"events","timestamp":"2026-12-16T05:16:50.338Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:16:50.338Z"}
+{"level":"silly","message":"netPromise > npwd:fetchMessageGroups > RequestObj","module":"events","timestamp":"2026-12-16T05:16:50.339Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:16:50.339Z"}
+{"level":"silly","message":"netPromise > npwd-contact-getAll > RequestObj","module":"events","timestamp":"2026-12-16T05:16:50.340Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:16:50.340Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 4.6859ms'","module":"DBInterface","timestamp":"2026-12-16T05:16:50.343Z"}
+{"level":"silly","message":"Response Promise Event npwd:getOrCreateTwitterProfile:c746fe0f-8f0c-47c4-8ff9-a77aae9b4015 (5.2334ms), Data >>","module":"events","timestamp":"2026-12-16T05:16:50.343Z"}
+{"level":"silly","message":{"data":{"avatar_url":"https://i.fivemanage.com/images/3ClWwmpwkFhL.png","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","profile_name":"A_A","updatedAt":"2026-12-06T06:45:20.000Z"},"status":"ok"},"module":"events","timestamp":"2026-12-16T05:16:50.343Z"}
+{"level":"info","message":"Executed query (\n        SELECT *,\n               UNIX_TIMESTAMP(updatedAt) AS lastActive\n        FROM npwd_match_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 9.4526ms'","module":"DBInterface","timestamp":"2026-12-16T05:16:50.348Z"}
+{"level":"silly","message":"Response Promise Event phone:getMyProfile:92cc84bc-969c-46e3-b9c1-cabb6aa0fbc2 (10.027ms), Data >>","module":"events","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"info","message":"Executed query (SELECT * FROM npwd_phone_contacts WHERE identifier = ? ORDER BY display ASC [\"B5D945E1\"]) in 9.1527ms'","module":"DBInterface","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"info","message":"Executed query (SELECT npwd_messages_conversations.id,\n                          npwd_messages_conversations.conversation_list         as conversationList,\n                          npwd_messages_participants.unread_count               as unreadCount,\n                          npwd_messages_conversations.is_group_chat             as isGroupChat,\n                          npwd_messages_conversations.label,\n                          UNIX_TIMESTAMP(npwd_messages_conversations.updatedAt) as updatedAt,\n                          npwd_messages_participants.participant\n                   FROM npwd_messages_conversations\n                            INNER JOIN npwd_messages_participants\n                                       on npwd_messages_conversations.id = npwd_messages_participants.conversation_id\n                   WHERE npwd_messages_participants.participant = ? [\"6435613126\"]) in 9.8224ms'","module":"DBInterface","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"silly","message":{"data":{"bio":"","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","image":"https://upload.wikimedia.org/wikipedia/commons/a/ac/No_image_available.svg","job":"","lastActive":1796539520,"lastActiveFormatted":"Sun, 06 Dec 2026 06:45:20 GMT","location":"","name":"A A","tagList":[],"tags":"","updatedAt":"2026-12-06T06:45:20.000Z","viewed":false,"voiceMessage":null},"status":"ok"},"module":"events","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"silly","message":"Response Promise Event npwd-contact-getAll:a88c92c5-9f41-4084-926f-7f76b9af8660 (9.301ms), Data >>","module":"events","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchMessageGroups:3cef63d7-6551-4e83-9ea8-360df20f5177 (10.0253ms), Data >>","module":"events","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T05:16:50.349Z"}
+{"level":"info","message":"Executed query (SELECT id FROM npwd_marketplace_listings WHERE identifier = ? [\"B5D945E1\"]) in 7.8763ms'","module":"DBInterface","timestamp":"2026-12-16T05:36:35.688Z"}
+{"level":"info","message":"Executed query (DELETE FROM npwd_marketplace_listings WHERE identifier = ? AND reported = 0 [\"B5D945E1\"]) in 4.1946ms'","module":"DBInterface","timestamp":"2026-12-16T05:36:35.693Z"}
+{"level":"info","message":"Unloaded NPWD Player, source: (1)","module":"player","timestamp":"2026-12-16T05:36:35.693Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T05:57:01.438Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T05:57:01.439Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T05:57:01.444Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T05:57:01.444Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T05:57:01.444Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T05:57:01.903Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T05:57:01.905Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 46.7709ms'","module":"DBInterface","timestamp":"2026-12-16T05:57:01.950Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 10.231ms'","module":"DBInterface","timestamp":"2026-12-16T05:57:01.961Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T05:57:01.961Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T05:59:19.679Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T05:59:19.679Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T05:59:19.681Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T05:59:19.681Z"}
+{"level":"silly","message":"netPromise > npwd:fetchTweets > RequestObj","module":"events","timestamp":"2026-12-16T05:59:19.771Z"}
+{"level":"silly","message":{"data":{"pageId":0},"source":1},"module":"events","timestamp":"2026-12-16T05:59:19.771Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 3.0123ms'","module":"DBInterface","timestamp":"2026-12-16T05:59:19.774Z"}
+{"level":"info","message":"Executed query (\n        SELECT \n  npwd_twitter_tweets.id,\n  npwd_twitter_tweets.identifier,\n  npwd_twitter_profiles.id AS profile_id,\n  npwd_twitter_profiles.profile_name,\n  npwd_twitter_profiles.avatar_url,\n  npwd_twitter_tweets.likes,\n  npwd_twitter_tweets.visible,\n  IFNULL(COALESCE(retweets.message, npwd_twitter_tweets.message), '') AS message,\n  IFNULL(COALESCE(retweets.images, npwd_twitter_tweets.images), '') AS images,\n  npwd_twitter_tweets.retweet IS NOT NULL AS isRetweet,\n  retweets.id AS retweetId,\n  retweets_profiles.profile_name AS retweetProfileName,\n  retweets_profiles.avatar_url AS retweetAvatarUrl,\n  npwd_twitter_likes.id IS NOT NULL AS isLiked,\n  npwd_twitter_reports.id IS NOT NULL AS isReported,\n  npwd_twitter_tweets.createdAt,\n  npwd_twitter_tweets.updatedAt,\n  TIME_TO_SEC(TIMEDIFF( NOW(), npwd_twitter_tweets.createdAt)) AS seconds_since_tweet\n\n        FROM npwd_twitter_tweets\n                 LEFT OUTER JOIN npwd_twitter_profiles\n                                 ON npwd_twitter_tweets.identifier = npwd_twitter_profiles.identifier\n                 LEFT OUTER JOIN npwd_twitter_likes ON npwd_twitter_tweets.id = npwd_twitter_likes.tweet_id AND\n                                                       npwd_twitter_likes.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_reports ON npwd_twitter_tweets.id = npwd_twitter_reports.tweet_id AND\n                                                         npwd_twitter_reports.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_tweets AS retweets ON retweets.id = npwd_twitter_tweets.retweet\n                 LEFT OUTER JOIN npwd_twitter_profiles AS retweets_profiles\n                                 ON retweets.identifier = retweets_profiles.identifier\n        WHERE npwd_twitter_tweets.visible = 1\n        ORDER BY id DESC\n        LIMIT ? OFFSET ?\n\t\t [2,2,\"25\",\"0\"]) in 2.7285ms'","module":"DBInterface","timestamp":"2026-12-16T05:59:19.777Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchTweets:fe3a481f-f8cd-4134-8f16-e00e830c6157 (6.4871ms), Data >>","module":"events","timestamp":"2026-12-16T05:59:19.777Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T05:59:19.777Z"}
+{"level":"silly","message":"netPromise > npwd:getOrCreateTwitterProfile > RequestObj","module":"events","timestamp":"2026-12-16T05:59:19.820Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:59:19.820Z"}
+{"level":"silly","message":"netPromise > phone:getMyProfile > RequestObj","module":"events","timestamp":"2026-12-16T05:59:19.820Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:59:19.820Z"}
+{"level":"silly","message":"netPromise > npwd:fetchMessageGroups > RequestObj","module":"events","timestamp":"2026-12-16T05:59:19.821Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:59:19.821Z"}
+{"level":"silly","message":"netPromise > npwd-contact-getAll > RequestObj","module":"events","timestamp":"2026-12-16T05:59:19.821Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T05:59:19.821Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 3.3917ms'","module":"DBInterface","timestamp":"2026-12-16T05:59:19.823Z"}
+{"level":"silly","message":"Response Promise Event npwd:getOrCreateTwitterProfile:321a2442-76d6-4d0b-a8b8-bf60214137b7 (3.8497ms), Data >>","module":"events","timestamp":"2026-12-16T05:59:19.824Z"}
+{"level":"silly","message":{"data":{"avatar_url":"https://i.fivemanage.com/images/3ClWwmpwkFhL.png","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","profile_name":"A_A","updatedAt":"2026-12-06T06:45:20.000Z"},"status":"ok"},"module":"events","timestamp":"2026-12-16T05:59:19.824Z"}
+{"level":"info","message":"Executed query (\n        SELECT *,\n               UNIX_TIMESTAMP(updatedAt) AS lastActive\n        FROM npwd_match_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 9.8068ms'","module":"DBInterface","timestamp":"2026-12-16T05:59:19.830Z"}
+{"level":"silly","message":"Response Promise Event phone:getMyProfile:52da62c9-1d7c-485f-b5b8-9108e0dcdfd0 (10.3115ms), Data >>","module":"events","timestamp":"2026-12-16T05:59:19.830Z"}
+{"level":"info","message":"Executed query (SELECT npwd_messages_conversations.id,\n                          npwd_messages_conversations.conversation_list         as conversationList,\n                          npwd_messages_participants.unread_count               as unreadCount,\n                          npwd_messages_conversations.is_group_chat             as isGroupChat,\n                          npwd_messages_conversations.label,\n                          UNIX_TIMESTAMP(npwd_messages_conversations.updatedAt) as updatedAt,\n                          npwd_messages_participants.participant\n                   FROM npwd_messages_conversations\n                            INNER JOIN npwd_messages_participants\n                                       on npwd_messages_conversations.id = npwd_messages_participants.conversation_id\n                   WHERE npwd_messages_participants.participant = ? [\"6435613126\"]) in 10.0444ms'","module":"DBInterface","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"info","message":"Executed query (SELECT * FROM npwd_phone_contacts WHERE identifier = ? ORDER BY display ASC [\"B5D945E1\"]) in 9.6911ms'","module":"DBInterface","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"silly","message":{"data":{"bio":"","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","image":"https://upload.wikimedia.org/wikipedia/commons/a/ac/No_image_available.svg","job":"","lastActive":1796539520,"lastActiveFormatted":"Sun, 06 Dec 2026 06:45:20 GMT","location":"","name":"A A","tagList":[],"tags":"","updatedAt":"2026-12-06T06:45:20.000Z","viewed":false,"voiceMessage":null},"status":"ok"},"module":"events","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchMessageGroups:935e224c-e253-413c-992a-858540a513f4 (10.2301ms), Data >>","module":"events","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"silly","message":"Response Promise Event npwd-contact-getAll:1a49ba79-586c-4787-b4fb-8d71a4a87af0 (9.879ms), Data >>","module":"events","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T05:59:19.831Z"}
+{"level":"info","message":"Executed query (SELECT id FROM npwd_marketplace_listings WHERE identifier = ? [\"B5D945E1\"]) in 7.6368ms'","module":"DBInterface","timestamp":"2026-12-16T06:36:01.306Z"}
+{"level":"info","message":"Executed query (DELETE FROM npwd_marketplace_listings WHERE identifier = ? AND reported = 0 [\"B5D945E1\"]) in 1.7061ms'","module":"DBInterface","timestamp":"2026-12-16T06:36:01.307Z"}
+{"level":"info","message":"Unloaded NPWD Player, source: (1)","module":"player","timestamp":"2026-12-16T06:36:01.308Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T06:36:09.267Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T06:36:09.268Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T06:36:09.273Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T06:36:09.273Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T06:36:09.273Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T06:36:09.791Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T06:36:09.793Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 62.4321ms'","module":"DBInterface","timestamp":"2026-12-16T06:36:09.854Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 13.7347ms'","module":"DBInterface","timestamp":"2026-12-16T06:36:09.868Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T06:36:09.868Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T06:41:57.168Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T06:41:57.168Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T06:41:57.170Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T06:41:57.170Z"}
+{"level":"silly","message":"netPromise > npwd:fetchTweets > RequestObj","module":"events","timestamp":"2026-12-16T06:41:57.208Z"}
+{"level":"silly","message":{"data":{"pageId":0},"source":1},"module":"events","timestamp":"2026-12-16T06:41:57.208Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 4.0609ms'","module":"DBInterface","timestamp":"2026-12-16T06:41:57.212Z"}
+{"level":"info","message":"Executed query (\n        SELECT \n  npwd_twitter_tweets.id,\n  npwd_twitter_tweets.identifier,\n  npwd_twitter_profiles.id AS profile_id,\n  npwd_twitter_profiles.profile_name,\n  npwd_twitter_profiles.avatar_url,\n  npwd_twitter_tweets.likes,\n  npwd_twitter_tweets.visible,\n  IFNULL(COALESCE(retweets.message, npwd_twitter_tweets.message), '') AS message,\n  IFNULL(COALESCE(retweets.images, npwd_twitter_tweets.images), '') AS images,\n  npwd_twitter_tweets.retweet IS NOT NULL AS isRetweet,\n  retweets.id AS retweetId,\n  retweets_profiles.profile_name AS retweetProfileName,\n  retweets_profiles.avatar_url AS retweetAvatarUrl,\n  npwd_twitter_likes.id IS NOT NULL AS isLiked,\n  npwd_twitter_reports.id IS NOT NULL AS isReported,\n  npwd_twitter_tweets.createdAt,\n  npwd_twitter_tweets.updatedAt,\n  TIME_TO_SEC(TIMEDIFF( NOW(), npwd_twitter_tweets.createdAt)) AS seconds_since_tweet\n\n        FROM npwd_twitter_tweets\n                 LEFT OUTER JOIN npwd_twitter_profiles\n                                 ON npwd_twitter_tweets.identifier = npwd_twitter_profiles.identifier\n                 LEFT OUTER JOIN npwd_twitter_likes ON npwd_twitter_tweets.id = npwd_twitter_likes.tweet_id AND\n                                                       npwd_twitter_likes.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_reports ON npwd_twitter_tweets.id = npwd_twitter_reports.tweet_id AND\n                                                         npwd_twitter_reports.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_tweets AS retweets ON retweets.id = npwd_twitter_tweets.retweet\n                 LEFT OUTER JOIN npwd_twitter_profiles AS retweets_profiles\n                                 ON retweets.identifier = retweets_profiles.identifier\n        WHERE npwd_twitter_tweets.visible = 1\n        ORDER BY id DESC\n        LIMIT ? OFFSET ?\n\t\t [2,2,\"25\",\"0\"]) in 2.1694ms'","module":"DBInterface","timestamp":"2026-12-16T06:41:57.214Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchTweets:1ec44959-6798-4759-bb5d-c2c3ed592b39 (6.9882ms), Data >>","module":"events","timestamp":"2026-12-16T06:41:57.214Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T06:41:57.215Z"}
+{"level":"silly","message":"netPromise > npwd:getOrCreateTwitterProfile > RequestObj","module":"events","timestamp":"2026-12-16T06:41:57.257Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T06:41:57.257Z"}
+{"level":"silly","message":"netPromise > phone:getMyProfile > RequestObj","module":"events","timestamp":"2026-12-16T06:41:57.257Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T06:41:57.258Z"}
+{"level":"silly","message":"netPromise > npwd:fetchMessageGroups > RequestObj","module":"events","timestamp":"2026-12-16T06:41:57.258Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T06:41:57.258Z"}
+{"level":"silly","message":"netPromise > npwd-contact-getAll > RequestObj","module":"events","timestamp":"2026-12-16T06:41:57.258Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T06:41:57.258Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 5.1049ms'","module":"DBInterface","timestamp":"2026-12-16T06:41:57.263Z"}
+{"level":"silly","message":"Response Promise Event npwd:getOrCreateTwitterProfile:f66eb57c-ace6-48dc-8467-4d78a176c33a (5.5321ms), Data >>","module":"events","timestamp":"2026-12-16T06:41:57.263Z"}
+{"level":"silly","message":{"data":{"avatar_url":"https://i.fivemanage.com/images/3ClWwmpwkFhL.png","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","profile_name":"A_A","updatedAt":"2026-12-06T06:45:20.000Z"},"status":"ok"},"module":"events","timestamp":"2026-12-16T06:41:57.263Z"}
+{"level":"info","message":"Executed query (\n        SELECT *,\n               UNIX_TIMESTAMP(updatedAt) AS lastActive\n        FROM npwd_match_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 10.2833ms'","module":"DBInterface","timestamp":"2026-12-16T06:41:57.268Z"}
+{"level":"silly","message":"Response Promise Event phone:getMyProfile:03571b58-fba3-4b51-ad7c-6e89119deea0 (10.7886ms), Data >>","module":"events","timestamp":"2026-12-16T06:41:57.268Z"}
+{"level":"info","message":"Executed query (SELECT npwd_messages_conversations.id,\n                          npwd_messages_conversations.conversation_list         as conversationList,\n                          npwd_messages_participants.unread_count               as unreadCount,\n                          npwd_messages_conversations.is_group_chat             as isGroupChat,\n                          npwd_messages_conversations.label,\n                          UNIX_TIMESTAMP(npwd_messages_conversations.updatedAt) as updatedAt,\n                          npwd_messages_participants.participant\n                   FROM npwd_messages_conversations\n                            INNER JOIN npwd_messages_participants\n                                       on npwd_messages_conversations.id = npwd_messages_participants.conversation_id\n                   WHERE npwd_messages_participants.participant = ? [\"6435613126\"]) in 10.343ms'","module":"DBInterface","timestamp":"2026-12-16T06:41:57.269Z"}
+{"level":"info","message":"Executed query (SELECT * FROM npwd_phone_contacts WHERE identifier = ? ORDER BY display ASC [\"B5D945E1\"]) in 10.3191ms'","module":"DBInterface","timestamp":"2026-12-16T06:41:57.269Z"}
+{"level":"silly","message":{"data":{"bio":"","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","image":"https://upload.wikimedia.org/wikipedia/commons/a/ac/No_image_available.svg","job":"","lastActive":1796539520,"lastActiveFormatted":"Sun, 06 Dec 2026 06:45:20 GMT","location":"","name":"A A","tagList":[],"tags":"","updatedAt":"2026-12-06T06:45:20.000Z","viewed":false,"voiceMessage":null},"status":"ok"},"module":"events","timestamp":"2026-12-16T06:41:57.268Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchMessageGroups:dc150082-5811-4c0e-8394-1cea36e7f68c (10.5134ms), Data >>","module":"events","timestamp":"2026-12-16T06:41:57.269Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T06:41:57.269Z"}
+{"level":"silly","message":"Response Promise Event npwd-contact-getAll:2018bb2d-80b3-4a7a-95db-83fe9980ca93 (10.4456ms), Data >>","module":"events","timestamp":"2026-12-16T06:41:57.269Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T06:41:57.269Z"}
+{"level":"info","message":"Executed query (SELECT id FROM npwd_marketplace_listings WHERE identifier = ? [\"B5D945E1\"]) in 5.8317ms'","module":"DBInterface","timestamp":"2026-12-16T06:59:38.844Z"}
+{"level":"info","message":"Executed query (DELETE FROM npwd_marketplace_listings WHERE identifier = ? AND reported = 0 [\"B5D945E1\"]) in 25.4921ms'","module":"DBInterface","timestamp":"2026-12-16T06:59:38.870Z"}
+{"level":"info","message":"Unloaded NPWD Player, source: (1)","module":"player","timestamp":"2026-12-16T06:59:38.870Z"}
+{"level":"debug","message":"Marketplace service started","module":"marketplace","timestamp":"2026-12-16T12:04:36.767Z"}
+{"level":"debug","message":"Call service started","module":"calls","timestamp":"2026-12-16T12:04:36.768Z"}
+{"level":"debug","message":"Player Service started","module":"player","timestamp":"2026-12-16T12:04:36.768Z"}
+{"level":"info","message":"Loading QBX bridge....","timestamp":"2026-12-16T12:04:36.768Z"}
+{"level":"info","message":"QBX bridge initialized","timestamp":"2026-12-16T12:04:36.768Z"}
+{"level":"debug","message":"Boot service started","module":"boot","timestamp":"2026-12-16T12:04:36.768Z"}
+{"level":"debug","message":"Messages service started","module":"messages","timestamp":"2026-12-16T12:04:36.769Z"}
+{"level":"debug","message":"Notes service started","module":"notes","timestamp":"2026-12-16T12:04:36.769Z"}
+{"level":"debug","message":"Contacts service started","module":"contact","timestamp":"2026-12-16T12:04:36.769Z"}
+{"level":"debug","message":"Photo service started","module":"photo","timestamp":"2026-12-16T12:04:36.774Z"}
+{"level":"debug","message":"Twitter service started","module":"twitter","timestamp":"2026-12-16T12:04:36.774Z"}
+{"level":"debug","message":"Match service started","module":"match","timestamp":"2026-12-16T12:04:36.774Z"}
+{"level":"debug","message":"Beginning database schema validation","module":"boot","timestamp":"2026-12-16T12:04:36.996Z"}
+{"level":"info","message":"Successfully started","timestamp":"2026-12-16T12:04:36.998Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T12:04:37.002Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T12:04:37.002Z"}
+{"level":"info","message":"Executed query (SELECT COUNT(*) as count\n                       FROM information_schema.tables\n                       WHERE table_schema = ?\n                         AND table_name = ? [\"roguelife\",\"players\"]) in 18.9163ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.015Z"}
+{"level":"info","message":"Executed query (SHOW COLUMNS IN players []) in 10.7384ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.026Z"}
+{"level":"debug","message":"Database schema successfully validated","module":"boot","timestamp":"2026-12-16T12:04:37.027Z"}
+{"level":"silly","message":"netPromise > npwd:fetchTweets > RequestObj","module":"events","timestamp":"2026-12-16T12:04:37.262Z"}
+{"level":"silly","message":{"data":{"pageId":0},"source":1},"module":"events","timestamp":"2026-12-16T12:04:37.262Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 5.3523ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.269Z"}
+{"level":"info","message":"Executed query (\n        SELECT \n  npwd_twitter_tweets.id,\n  npwd_twitter_tweets.identifier,\n  npwd_twitter_profiles.id AS profile_id,\n  npwd_twitter_profiles.profile_name,\n  npwd_twitter_profiles.avatar_url,\n  npwd_twitter_tweets.likes,\n  npwd_twitter_tweets.visible,\n  IFNULL(COALESCE(retweets.message, npwd_twitter_tweets.message), '') AS message,\n  IFNULL(COALESCE(retweets.images, npwd_twitter_tweets.images), '') AS images,\n  npwd_twitter_tweets.retweet IS NOT NULL AS isRetweet,\n  retweets.id AS retweetId,\n  retweets_profiles.profile_name AS retweetProfileName,\n  retweets_profiles.avatar_url AS retweetAvatarUrl,\n  npwd_twitter_likes.id IS NOT NULL AS isLiked,\n  npwd_twitter_reports.id IS NOT NULL AS isReported,\n  npwd_twitter_tweets.createdAt,\n  npwd_twitter_tweets.updatedAt,\n  TIME_TO_SEC(TIMEDIFF( NOW(), npwd_twitter_tweets.createdAt)) AS seconds_since_tweet\n\n        FROM npwd_twitter_tweets\n                 LEFT OUTER JOIN npwd_twitter_profiles\n                                 ON npwd_twitter_tweets.identifier = npwd_twitter_profiles.identifier\n                 LEFT OUTER JOIN npwd_twitter_likes ON npwd_twitter_tweets.id = npwd_twitter_likes.tweet_id AND\n                                                       npwd_twitter_likes.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_reports ON npwd_twitter_tweets.id = npwd_twitter_reports.tweet_id AND\n                                                         npwd_twitter_reports.profile_id = ?\n                 LEFT OUTER JOIN npwd_twitter_tweets AS retweets ON retweets.id = npwd_twitter_tweets.retweet\n                 LEFT OUTER JOIN npwd_twitter_profiles AS retweets_profiles\n                                 ON retweets.identifier = retweets_profiles.identifier\n        WHERE npwd_twitter_tweets.visible = 1\n        ORDER BY id DESC\n        LIMIT ? OFFSET ?\n\t\t [2,2,\"25\",\"0\"]) in 6.6799ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.275Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchTweets:892b8730-78f9-4f35-9ee6-9ff4dbb6866d (13.3504ms), Data >>","module":"events","timestamp":"2026-12-16T12:04:37.276Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T12:04:37.276Z"}
+{"level":"silly","message":"netPromise > npwd:getOrCreateTwitterProfile > RequestObj","module":"events","timestamp":"2026-12-16T12:04:37.312Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T12:04:37.312Z"}
+{"level":"silly","message":"netPromise > phone:getMyProfile > RequestObj","module":"events","timestamp":"2026-12-16T12:04:37.312Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T12:04:37.312Z"}
+{"level":"silly","message":"netPromise > npwd:fetchMessageGroups > RequestObj","module":"events","timestamp":"2026-12-16T12:04:37.314Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T12:04:37.314Z"}
+{"level":"silly","message":"netPromise > npwd-contact-getAll > RequestObj","module":"events","timestamp":"2026-12-16T12:04:37.314Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T12:04:37.315Z"}
+{"level":"info","message":"Executed query (\n        SELECT *\n        FROM npwd_twitter_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 5.8207ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.318Z"}
+{"level":"silly","message":"Response Promise Event npwd:getOrCreateTwitterProfile:1ace841c-7911-4cdd-bf58-777841930c70 (6.5743ms), Data >>","module":"events","timestamp":"2026-12-16T12:04:37.318Z"}
+{"level":"silly","message":{"data":{"avatar_url":"https://i.fivemanage.com/images/3ClWwmpwkFhL.png","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","profile_name":"A_A","updatedAt":"2026-12-06T06:45:20.000Z"},"status":"ok"},"module":"events","timestamp":"2026-12-16T12:04:37.319Z"}
+{"level":"info","message":"Executed query (\n        SELECT *,\n               UNIX_TIMESTAMP(updatedAt) AS lastActive\n        FROM npwd_match_profiles\n        WHERE identifier = ?\n        LIMIT 1\n\t\t [\"B5D945E1\"]) in 12.4927ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.325Z"}
+{"level":"silly","message":"Response Promise Event phone:getMyProfile:252bde82-3add-4621-ae2d-d1d943a2e8a3 (13.1998ms), Data >>","module":"events","timestamp":"2026-12-16T12:04:37.326Z"}
+{"level":"info","message":"Executed query (SELECT * FROM npwd_phone_contacts WHERE identifier = ? ORDER BY display ASC [\"B5D945E1\"]) in 11.0715ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.326Z"}
+{"level":"info","message":"Executed query (SELECT npwd_messages_conversations.id,\n                          npwd_messages_conversations.conversation_list         as conversationList,\n                          npwd_messages_participants.unread_count               as unreadCount,\n                          npwd_messages_conversations.is_group_chat             as isGroupChat,\n                          npwd_messages_conversations.label,\n                          UNIX_TIMESTAMP(npwd_messages_conversations.updatedAt) as updatedAt,\n                          npwd_messages_participants.participant\n                   FROM npwd_messages_conversations\n                            INNER JOIN npwd_messages_participants\n                                       on npwd_messages_conversations.id = npwd_messages_participants.conversation_id\n                   WHERE npwd_messages_participants.participant = ? [\"6435613126\"]) in 13.1096ms'","module":"DBInterface","timestamp":"2026-12-16T12:04:37.327Z"}
+{"level":"silly","message":{"data":{"bio":"","createdAt":"2026-12-06T06:45:20.000Z","id":2,"identifier":"B5D945E1","image":"https://upload.wikimedia.org/wikipedia/commons/a/ac/No_image_available.svg","job":"","lastActive":1796539520,"lastActiveFormatted":"Sun, 06 Dec 2026 06:45:20 GMT","location":"","name":"A A","tagList":[],"tags":"","updatedAt":"2026-12-06T06:45:20.000Z","viewed":false,"voiceMessage":null},"status":"ok"},"module":"events","timestamp":"2026-12-16T12:04:37.326Z"}
+{"level":"silly","message":"Response Promise Event npwd-contact-getAll:23143e01-b5f7-4e1d-ae32-8228464d4202 (11.4448ms), Data >>","module":"events","timestamp":"2026-12-16T12:04:37.326Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T12:04:37.326Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchMessageGroups:cf960198-229d-4ea8-abec-5a4e6b92776c (13.6405ms), Data >>","module":"events","timestamp":"2026-12-16T12:04:37.327Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T12:04:37.327Z"}
+{"level":"info","message":"New NPWD Player added through event (1) (B5D945E1)","module":"player","timestamp":"2026-12-16T12:04:40.873Z"}
+{"level":"debug","message":{"_firstname":"A","_identifier":"B5D945E1","_lastname":"A","_phoneNumber":"6435613126","source":1,"username":"ととりお"},"module":"player","timestamp":"2026-12-16T12:04:40.873Z"}
+{"level":"silly","message":"netPromise > npwd:fetchCalls > RequestObj","module":"events","timestamp":"2026-12-16T12:05:15.981Z"}
+{"level":"silly","message":{"data":null,"source":1},"module":"events","timestamp":"2026-12-16T12:05:15.981Z"}
+{"level":"info","message":"Executed query (SELECT * FROM npwd_calls WHERE receiver = ? OR transmitter = ? ORDER BY id DESC LIMIT ? [\"6435613126\",\"6435613126\",\"50\"]) in 4.7337ms'","module":"DBInterface","timestamp":"2026-12-16T12:05:15.986Z"}
+{"level":"silly","message":"Response Promise Event npwd:fetchCalls:77c811d0-c7ce-422c-b10c-1fd3c4b9455e (5.506ms), Data >>","module":"events","timestamp":"2026-12-16T12:05:15.986Z"}
+{"level":"silly","message":{"data":[],"status":"ok"},"module":"events","timestamp":"2026-12-16T12:05:15.986Z"}
+{"level":"info","message":"Executed query (SELECT id FROM npwd_marketplace_listings WHERE identifier = ? [\"B5D945E1\"]) in 4.7138ms'","module":"DBInterface","timestamp":"2026-12-16T12:20:04.656Z"}
+{"level":"info","message":"Executed query (DELETE FROM npwd_marketplace_listings WHERE identifier = ? AND reported = 0 [\"B5D945E1\"]) in 3.3835ms'","module":"DBInterface","timestamp":"2026-12-16T12:20:04.659Z"}
+{"level":"info","message":"Unloaded NPWD Player, source: (1)","module":"player","timestamp":"2026-12-16T12:20:04.660Z"}

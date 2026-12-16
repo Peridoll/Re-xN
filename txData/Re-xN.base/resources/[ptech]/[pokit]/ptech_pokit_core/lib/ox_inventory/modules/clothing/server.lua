@@ -1,5 +1,3 @@
-local clothingResource = 'ptech_pokit_clothing_catalog'
-
 local function clothingSlot(entry)
   local metadata = entry and entry.metadata
   if not metadata then return end
@@ -12,21 +10,20 @@ end
 
 -- Clothes still occupy their inventory slots when no separate equipment UI is installed.
 return function(Inventory, GetLocks)
-  function Inventory.IsEquipped(inv, entry)
+  local function isEquipped(inv, entry)
     if not inv or not inv.player or not entry then return end
-    local mark = entry.metadata.pockitEquipment
+    local mark = entry.metadata and entry.metadata.pockitEquipment
     if type(mark) == 'table' and mark.owner == inv.owner and mark.id == clothingSlot(entry) then
       return mark.id
     end
   end
 
-  exports('SetClothingEquipment', function(source, id, slot, remove)
-    if GetInvokingResource() ~= clothingResource then return false end
+  local function setClothing(source, id, slot, remove)
     local inv = Inventory(source)
     if not inv or not inv.player or Player(source).state.invBusy then return false end
     local entry = inv.items[slot]
     if not entry or entry.count ~= 1 or clothingSlot(entry) ~= id then return false end
-    local alreadyEquipped = Inventory.IsEquipped(inv, entry) == id
+    local alreadyEquipped = isEquipped(inv, entry) == id
     if remove and not alreadyEquipped then return false end
     if alreadyEquipped and not remove then return true end
 
@@ -36,7 +33,7 @@ return function(Inventory, GetLocks)
     end
     local affected = {}
     for _, item in pairs(inv.items) do
-      if replace[Inventory.IsEquipped(inv, item)] then affected[#affected + 1] = item end
+      if replace[isEquipped(inv, item)] then affected[#affected + 1] = item end
     end
     if not remove then affected[#affected + 1] = entry end
 
@@ -55,5 +52,7 @@ return function(Inventory, GetLocks)
     inv:syncSlotsWithClients(updates, true)
     TriggerEvent('pockit:equipment:changed', source, id, not remove and entry or nil)
     return true
-  end)
+  end
+
+  return { isEquipped = isEquipped, setClothing = setClothing }
 end

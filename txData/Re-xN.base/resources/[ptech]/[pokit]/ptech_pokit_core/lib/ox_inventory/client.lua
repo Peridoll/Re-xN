@@ -7,16 +7,19 @@ local Utils = require 'modules.utils.client'
 local Weapon = require 'modules.weapon.client'
 local Magazines = PockitMagazines and require 'pockit.magazines.client'
 local currentWeapon
+local akimbo
 
 exports('getCurrentWeapon', function()
 	return currentWeapon
 end)
 
 RegisterNetEvent('ox_inventory:disarm', function(noAnim)
+	if akimbo then akimbo.stop() end
 	currentWeapon = Weapon.Disarm(currentWeapon, noAnim)
 end)
 
 RegisterNetEvent('ox_inventory:clearWeapons', function()
+	if akimbo then akimbo.stop() end
 	Weapon.ClearAll(currentWeapon)
 end)
 
@@ -51,7 +54,7 @@ local function canOpenInventory()
         return shared.info('cannot open inventory', '(player inventory has not loaded)')
     end
 
-    if IsPauseMenuActive() or invOpen == nil then return end
+    if not client.uiLoaded or IsPauseMenuActive() or invOpen == nil then return end
 
     if invBusy or (currentWeapon?.timer or 0) > 0 then
         return shared.info('cannot open inventory', '(is busy)')
@@ -101,6 +104,14 @@ local defaultInventory = {
 
 local currentInventory = defaultInventory
 local usingItem = false
+local activeAmmoReload
+local useItemGuard = setmetatable({}, {
+	__close = function()
+		if AimrkReloadOverlay then AimrkReloadOverlay.finish(activeAmmoReload) end
+		activeAmmoReload = nil
+		usingItem = false
+	end,
+})
 local swapActive = false
 local storageWindow = StorageUiModules and StorageUiModules.window
 local windowTabs = {}
@@ -114,6 +125,21 @@ local rejectedDrop
 local retryDropAt = 0
 local openingWindow = false
 local switchingWindow = false
+
+function client.canReloadInventoryUi()
+  return invOpen == false and not openingWindow and not swapActive and not usingItem
+end
+
+function client.prepareInventoryUiRecovery()
+  if openingWindow or swapActive or usingItem then return false end
+  if invOpen then client.closeInventory() end
+  return client.canReloadInventoryUi()
+end
+
+function client.setStorageWindowEnabled(enabled)
+  storageWindow = enabled
+end
+
 local openGuard = {
   __close = function()
     openingWindow = false
@@ -432,7 +458,6 @@ local function openInventory(inv, data, switching)
 end
 
 function client.openInventory(inv, data)
-  if not storageWindow then return openInventory(inv, data) end
   if openingWindow then return end
   openingWindow = true
   local guard <close> = setmetatable({}, openGuard)
@@ -616,8 +641,16 @@ end)
 RegisterNetEvent('ox_inventory:openInventory', client.openInventory)
 exports('openInventory', client.openInventory)
 
+local function waitForInventoryUi()
+    local deadline = GetGameTimer() + 5000
+    while not client.uiLoaded and GetGameTimer() < deadline do Wait(50) end
+    if client.uiLoaded then return true end
+    TriggerServerEvent('ox_inventory:closeInventory')
+    return false
+end
+
 RegisterNetEvent('ox_inventory:forceOpenInventory', function(left, right)
-	if source == '' then return end
+	if source == '' or not waitForInventoryUi() then return end
 
 	client.player:set('invOpen', true)
 
@@ -646,17 +679,26 @@ end)
 
 local Animations = lib.load('data.animations')
 local Items = require 'modules.items.client'
+local itemDescriptionPrefix = 'pokit:window:itemDescription:'
 
-local function inventoryItemData(item, count)
+local function inventoryItemData(item, count, descriptionOverride)
   local buttons = item.buttons and {} or nil
   if buttons then
-    for i = 1, #item.buttons do
-      local button = item.buttons[i]
-      buttons[i] = { label = button.label, group = button.group }
+    for i, button in ipairs(item.buttons) do
+      if (not button.provider or GetResourceState(button.provider) == 'started')
+        and (not button.available or button.available()) then
+        buttons[#buttons + 1] = { label = button.label, group = button.group, index = i - 1 }
+      end
     end
   end
 
   local description = item.description
+  if descriptionOverride == nil then descriptionOverride = GlobalState[itemDescriptionPrefix .. item.name] end
+  if type(descriptionOverride) == 'string' then
+    description = descriptionOverride ~= '' and descriptionOverride:gsub('[%p\t]', function(character)
+      return ('&#%d;'):format(character:byte())
+    end):gsub('\n', '  \n') or nil
+  end
   if StorageWeaponRules and item.storage then
     local limit = StorageWeaponRules.stackLimit(item)
     local details = ('収納サイズ %d×%dマス'):format(item.storage.width, item.storage.height)
@@ -664,6 +706,11 @@ local function inventoryItemData(item, count)
       details = details .. ('・最大%d個／スタック'):format(limit)
     end
     description = description and (description .. '\n\n' .. details) or details
+  end
+
+  local ammoCapacities
+  if AimrkMagazines and item.weapon and not item.throwable and item.ammoname and IsWeaponValid(item.hash) then
+    ammoCapacities = AimrkMagazines.uiCapacities(item.name, GetWeaponClipSize(item.hash))
   end
 
   return {
@@ -674,9 +721,40 @@ local function inventoryItemData(item, count)
     description = description,
     buttons = buttons,
     ammoName = item.ammoname,
+    ammoCapacities = ammoCapacities,
+    lowGradeMagazineCapacity = AimrkMagazines and item.name == AimrkMagazines.item and AimrkMagazines.lowGradeCapacity or nil,
+    magazineComponent = item.component and item.type == 'magazine' or nil,
     image = item.client?.image,
+    originalImage = item.client?.originalImage,
+    equipmentKind = item.weapon and 'hand' or item.ammo and 'ammo' or
+      PockitMagazines and PockitMagazines.isMagazine(item.name) and 'magazine' or
+      StorageEquipmentRules and (StorageEquipmentRules.isAmmoPouchItem(item) and 'ammoPouch' or
+        StorageEquipmentRules.isPouchItem(item) and 'pouch') or nil,
   }
 end
+
+AddStateBagChangeHandler(nil, 'global', function(_, key, value)
+  if not client.uiLoaded or key:sub(1, #itemDescriptionPrefix) ~= itemDescriptionPrefix then return end
+  local name = key:sub(#itemDescriptionPrefix + 1)
+  local item = Items(name)
+  if not item or item.name ~= name then return end
+  SendNUIMessage({ action = 'pockitInventory:addItemDefinitions', data = {
+    [name] = inventoryItemData(item, item.count, value or false),
+  } })
+end)
+
+local function refreshAimrkButtons(resource)
+  if not client.uiLoaded or (resource ~= 'ptech_aimrk_core' and resource ~= 'ptech_aimrk_custom') then return end
+
+  local items = {}
+  for name, item in pairs(Items) do
+    if item.weapon and item.buttons then items[name] = inventoryItemData(item, item.count) end
+  end
+  SendNUIMessage({ action = 'pockitInventory:addItemDefinitions', data = items })
+end
+
+AddEventHandler('onClientResourceStart', refreshAimrkButtons)
+AddEventHandler('onClientResourceStop', refreshAimrkButtons)
 
 function RefreshExternalInventoryItems(added)
   local inventory = PlayerData and PlayerData.inventory
@@ -695,11 +773,34 @@ function RefreshExternalInventoryItems(added)
   SendNUIMessage({ action = 'pockitInventory:addItemDefinitions', data = items })
 end
 
+local function isReloadWeaponCurrent(reload)
+	return currentWeapon == reload.weapon and cache.ped == reload.ped and PlayerData.loaded and not PlayerData.dead
+		and not IsPedFatallyInjured(reload.ped) and not IsPauseMenuActive()
+		and GetSelectedPedWeapon(reload.ped) == reload.weapon.hash
+end
+
 ---@param data { name: string, label: string, count: number, slot: number, metadata: table<string, any>, weight: number }
 lib.callback.register('ox_inventory:usingItem', function(data, noAnim)
 	local item = Items[data.name]
 
 	if item and usingItem then
+		local reload = activeAmmoReload
+		if reload and reload.canAnimate and item.ammo and data.slot == reload.slot and data.name == reload.weapon.ammo then
+			if not isReloadWeaponCurrent(reload) then return false end
+			local from = GetAmmoInPedWeapon(reload.ped, reload.weapon.hash)
+			local target = math.min(from + data.count, reload.capacity)
+			if target <= from then return false end
+			local completed = AimrkReloadAnimation(reload.weapon, from == 0, function()
+				return activeAmmoReload == reload and isReloadWeaponCurrent(reload)
+			end, function(duration)
+				AimrkReloadOverlay.begin(reload, from, target, duration)
+			end)
+			if completed ~= nil then
+				reload.animated = completed
+				if not completed then AimrkReloadOverlay.finish(reload) end
+				return completed
+			end
+		end
 		if not item.client then return true end
 		---@cast item +OxClientProps
 		item = item.client
@@ -769,20 +870,36 @@ end
 
 local function swapMagazine(silent, mode, entry)
   local weapon = currentWeapon
-  if not weapon or not weapon.metadata.pockitMagazine or not canUseItem(true) or EnableWeaponWheel or weapon.metadata.durability <= 0 then return end
+  if not weapon or not Magazines.supports(weapon.name) or not canUseItem(true) or EnableWeaponWheel or weapon.metadata.durability <= 0 then return end
+  if GetSelectedPedWeapon(cache.ped) ~= weapon.hash then return end
 
   usingItem = true
-  local ok, failure = pcall(function()
-    local before, updated = Magazines.requestSwap(weapon, silent, mode, entry)
-    if before and currentWeapon == weapon then Magazines.applySwap(weapon, before, updated) end
+  -- The slot update can arrive before the reload callback.
+  local installed = weapon.metadata.pockitMagazine
+  weapon.pockitReloadPending = installed and installed.revision or false
+  local ok, swapped, reason = pcall(function()
+    local before, updated = Magazines.requestSwap(weapon, mode, entry)
+    if not before then return false, updated end
+    if currentWeapon == weapon then Magazines.applySwap(weapon, before, updated) end
+    return true
   end)
+  weapon.pockitReloadPending = nil
+  weapon.pockitReloading = nil
   usingItem = false
-  if not ok then lib.print.error(failure) end
+  if not ok then
+    lib.print.error(swapped)
+    return
+  end
+  if not swapped and not silent and (reason ~= 'no_spare' or installed or mode) then
+    Magazines.notifyError(reason)
+  end
+  return swapped, reason
 end
 
 local function useMagazine(entry)
   if not entry then return end
-  if not currentWeapon or not currentWeapon.metadata.pockitMagazine then
+  if StorageEquipmentRules then return Magazines.notifyError('use_equipment') end
+  if not currentWeapon or not Magazines.supports(currentWeapon.name) then
     return lib.notify({ type = 'error', description = '対応する銃を手に持ってください' })
   end
   return swapMagazine(false, 'manual', entry)
@@ -795,7 +912,8 @@ end
 ---@param data table
 ---@param cb fun(response: SlotWithItem | false)?
 ---@param noAnim? boolean
-local function useItem(data, cb, noAnim)
+---@param reload? table
+local function useItem(data, cb, noAnim, reload)
   if data.pockitPouch and not data.pockitItem then return end
 	local slotData, result = data.pockitPouch and data.pockitItem or PlayerData.inventory[data.slot]
 
@@ -816,6 +934,8 @@ local function useItem(data, cb, noAnim)
     if invOpen and data.close then client.closeInventory() end
 
     usingItem = true
+    local guard <close> = useItemGuard
+    activeAmmoReload = reload
     ---@type boolean?
     result = lib.callback.await('ox_inventory:useItem', 200, data.name, data.slot, slotData.metadata, noAnim, data.pockitPouch)
 
@@ -826,13 +946,14 @@ local function useItem(data, cb, noAnim)
 			warn(('^1An error occurred while calling item "%s" callback!\n^1SCRIPT ERROR: %s^0'):format(slotData.name, response))
 		end
 	end
+	if AimrkReloadOverlay then AimrkReloadOverlay.finish(reload) end
+	activeAmmoReload = nil
 
     if result then
         TriggerEvent('ox_inventory:usedItem', slotData.name, slotData.slot, next(slotData.metadata) and slotData.metadata)
     end
 
 	Wait(500)
-    usingItem = false
 end
 
 AddEventHandler('ox_inventory:usedItem', function(name, slot, metadata)
@@ -850,6 +971,14 @@ local function useSlot(slot, noAnim)
 
 	local data = Items[item.name]
 	if not data then return end
+  local rules = StorageEquipmentRules
+  if data.weapon and rules then
+    local mark = item.metadata.pockitEquipment
+    if not rules.isHandSlot(type(mark) == 'table' and mark.id or nil) then
+      return lib.notify({ id = 'pockit_weapon_equip_hand', type = 'error', description = locale('pockit_weapon_equip_hand') })
+    end
+  end
+	if akimbo then akimbo.stop() end
 
 	if canUseItem(data.ammo and true) then
 		local installedMagazine = currentWeapon and currentWeapon.metadata.pockitMagazine
@@ -857,7 +986,7 @@ local function useSlot(slot, noAnim)
 			if item.name == Magazines.item or Magazines.isLegacyClip(item.name) and
 				(item.metadata.weapon or installedMagazine or not currentWeapon) then
 				return useMagazine(item)
-			elseif installedMagazine and data.ammo then
+			elseif currentWeapon and Magazines.supports(currentWeapon.name) and data.ammo then
 				return Magazines.useLooseAmmo()
 			end
 		end
@@ -921,9 +1050,10 @@ local function useSlot(slot, noAnim)
             RemoveWeaponFromPed(cache.ped, data.hash)
 
 			useItem(data, function(result)
-				if result then
+				local equipped = PlayerData.inventory[slot]
+				if result and equipped and equipped.name == item.name and equipped.metadata.serial == item.metadata.serial then
                     local sleep
-					currentWeapon, sleep = Weapon.Equip(item, data, noAnim)
+					currentWeapon, sleep = Weapon.Equip(equipped, data, noAnim)
 
 					if sleep then Wait(sleep) end
 				end
@@ -937,11 +1067,20 @@ local function useSlot(slot, noAnim)
 				local _, maxAmmo = GetMaxAmmo(playerPed, currentWeapon.hash)
 
 				if maxAmmo < clipSize then clipSize = maxAmmo end
+				local standardCapacity = AimrkMagazines and AimrkMagazines.standardCapacity(currentWeapon.name,
+					currentWeapon.metadata, item.metadata.type)
+				if standardCapacity then clipSize = math.min(clipSize, standardCapacity) end
 
-				if currentAmmo == clipSize then return end
+				if currentAmmo >= clipSize then return end
 
+				local reload = not noAnim and AimrkReloadOverlay and data.name == currentWeapon.ammo and {
+					weapon = currentWeapon, ped = playerPed, slot = slot, capacity = clipSize,
+					canAnimate = client.weaponanims and AimrkReloadAnimation and standardCapacity ~= nil,
+				} or nil
 				useItem(data, function(resp)
 					if not resp or resp.name ~= currentWeapon?.ammo then return end
+					if reload and reload.animated and (not isReloadWeaponCurrent(reload) or
+						currentWeapon.metadata.specialAmmo or resp.metadata.type) then return end
 
 					if currentWeapon.metadata.specialAmmo ~= resp.metadata.type and type(currentWeapon.metadata.specialAmmo) == 'string' then
 						local clipComponentKey = ('%s_CLIP'):format(Items[currentWeapon.name].model:gsub('WEAPON_', 'COMPONENT_'))
@@ -985,13 +1124,27 @@ local function useSlot(slot, noAnim)
 					if maxAmmo > clipSize then
 						clipSize = GetMaxAmmoInClip(playerPed, currentWeapon.hash, true)
 					end
+					if standardCapacity then clipSize = math.min(clipSize, standardCapacity) end
 
 					currentAmmo = GetAmmoInPedWeapon(playerPed, currentWeapon.hash)
 					local missingAmmo = clipSize - currentAmmo
+					if missingAmmo <= 0 then return end
 					local addAmmo = resp.count > missingAmmo and missingAmmo or resp.count
 					local newAmmo = currentAmmo + addAmmo
 
 					if newAmmo == currentAmmo then return end
+
+					if reload and reload.animated then
+						local weapon = reload.weapon
+						if weapon.timer ~= 0 then TriggerServerEvent('ox_inventory:updateWeapon', 'ammo', currentAmmo, weapon.slot) end
+						if lib.callback.await('ox_inventory:updateWeapon', false, 'load', newAmmo, weapon.slot) and
+							isReloadWeaponCurrent(reload) then
+							SetPedAmmo(reload.ped, weapon.hash, newAmmo)
+							SetAmmoInClip(reload.ped, weapon.hash, newAmmo)
+							AimrkReloadOverlay.finish(reload, newAmmo)
+						end
+						return
+					end
 
                     if currentWeapon.timer ~= 0 then
                         TriggerServerEvent('ox_inventory:updateWeapon', 'ammo', currentAmmo, currentWeapon.slot)
@@ -1026,8 +1179,11 @@ local function useSlot(slot, noAnim)
 						end)
 					end
 
-					lib.callback.await('ox_inventory:updateWeapon', false, 'load', newAmmo, false, currentWeapon.metadata.specialAmmo)
-				end)
+					local loaded = lib.callback.await('ox_inventory:updateWeapon', false, 'load', newAmmo, false, currentWeapon.metadata.specialAmmo)
+					if loaded and reload and isReloadWeaponCurrent(reload) then
+						AimrkReloadOverlay.replay(currentAmmo, newAmmo, clipSize)
+					end
+				end, nil, reload)
 			elseif data.component then
 				local components = data.client.component
 
@@ -1077,6 +1233,20 @@ local function useSlot(slot, noAnim)
 end
 exports('useSlot', useSlot)
 
+local function reloadLooseAmmo(weapon)
+  if currentWeapon ~= weapon or not weapon.ammo or weapon.metadata.pockitMagazine and Magazines then return end
+  local slot = Inventory.GetSlotIdWithItem(weapon.ammo, { type = weapon.metadata.specialAmmo }, false)
+  if slot then useSlot(slot) end
+end
+
+local function reloadFromInventory(weapon, silent, mode, entry)
+  if currentWeapon ~= weapon then return end
+  if Magazines and Magazines.supports(weapon.name) then
+    return swapMagazine(silent, mode or 'auto', entry)
+  end
+  reloadLooseAmmo(weapon)
+end
+
 ---@param id number
 ---@param slot number
 local function useButton(id, slot)
@@ -1121,35 +1291,154 @@ if not Utils or not Weapon or not Items or not Inventory then return end
 
 local invHotkeys = false
 local equipment
+local inventoryCommandsReady, standaloneHotkeysRegistered
 
-if StorageEquipment then
-  equipment = StorageEquipment({
-    inventory = function() return PlayerData.inventory end,
-    canEdit = function() return invOpen == true and not invBusy and not usingItem and not openingWindow and not swapActive end,
-    canActivate = function()
-      return invHotkeys and not invOpen and not IsNuiFocused() and not IsPauseMenuActive() and canUseItem(false)
-    end,
-    useHand = function(slot) return useSlot(slot) end,
-    openPouch = function(entry)
-      local id = entry.metadata.container
-      if type(id) ~= 'string' then return false end
-      if currentInventory.id == id then return true end
-      return switchWindow('container', entry.slot, id)
-    end,
-    usePouch = function(pouch, item)
-      local definition = Items[item.name]
-      if not definition or not definition.consume or definition.weapon or definition.ammo or definition.component or
-          definition.tint or item.metadata.container or (currentWeapon and not definition.allowArmed) then
-        return lib.notify({ type = 'error', description = locale('cannot_use', item.label or item.name) })
-      end
+local equipmentContext = {
+  inventory = function() return PlayerData.inventory end,
+  canEdit = function() return invOpen == true and not invBusy and not usingItem and not openingWindow and not swapActive end,
+  canActivate = function(hand)
+    return invHotkeys and not EnableWeaponWheel and not invOpen and not IsNuiFocused() and not IsPauseMenuActive() and
+      (canUseItem(false) or hand and akimbo and akimbo.interruptible())
+  end,
+  useHand = function(slot) return useSlot(slot) end,
+  canAkimbo = function(left, right)
+    return akimbo and type(akimbo.canPair) == 'function' and akimbo.canPair(left, right) ~= nil
+  end,
+  drawAkimbo = function(draw)
+    local provider = equipment
+    CreateThread(function()
+      client.closeInventory()
+      if equipment == provider and not invOpen then draw() end
+    end)
+  end,
+  handleHands = function(id, left, right)
+    if not akimbo then return false end
+    if id == 'akimbo' then return akimbo.trigger(left, right) end
+    local entry = id == 'leftHand' and left or id == 'rightHand' and right
+    if not entry or not akimbo.interruptible() then return false end
+    akimbo.stop()
+    CreateThread(function()
+      local deadline = GetGameTimer() + 1000
+      while lib.progressActive() and GetGameTimer() < deadline do Wait(0) end
+      if PlayerData.inventory[entry.slot] == entry and not EnableWeaponWheel and not invOpen then useSlot(entry.slot) end
+    end)
+    return true
+  end,
+  refillMagazine = function(entry)
+    if not Magazines then return false end
+    return Magazines.fill(entry.slot, entry.metadata.specialAmmo or 'standard', Magazines.selection(entry))
+  end,
+  openPouch = function(entry)
+    local id = entry.metadata.container
+    if type(id) ~= 'string' then return false end
+    if currentInventory.id == id then return true end
+    return switchWindow('container', entry.slot, id)
+  end,
+  usePouch = function(pouch, item)
+    local definition = Items[item.name]
+    if not definition or not definition.consume or definition.weapon or definition.ammo or definition.component or
+        definition.tint or item.metadata.container or (currentWeapon and not definition.allowArmed) then
+      return lib.notify({ type = 'error', description = locale('cannot_use', item.label or item.name) })
+    end
 
-      local data = table.clone(definition)
-      data.slot, data.pockitPouch, data.pockitItem = item.slot, pouch, item
-      if data.export then return data.export(data, item) end
-      if data.client and data.client.event then return TriggerEvent(data.client.event, data, item) end
-      return useItem(data)
+    local data = table.clone(definition)
+    data.slot, data.pockitPouch, data.pockitItem = item.slot, pouch, item
+    if data.export then return data.export(data, item) end
+    if data.client and data.client.event then return TriggerEvent(data.client.event, data, item) end
+    return useItem(data)
+  end,
+}
+
+local function registerStandaloneHotkeys()
+  if equipment or not inventoryCommandsReady or standaloneHotkeysRegistered then return end
+  standaloneHotkeysRegistered = true
+  for i = 1, 5 do
+    lib.addKeybind({
+      name = ('hotkey%s'):format(i),
+      description = locale('use_hotbar', i),
+      defaultKey = tostring(i),
+      onPressed = function()
+        if equipment or invOpen or EnableWeaponWheel or not invHotkeys or IsNuiFocused() then return end
+        if IsInventoryGridOnlyUi() then
+          if client.uiLoaded then SendNUIMessage({ action = 'pockitGrid:useQuickKey', data = i }) end
+          return
+        end
+        useSlot(i)
+      end,
+    })
+  end
+end
+
+local function refreshMagazineControls()
+  if not Magazines then return end
+  Magazines.setEquipmentAvailable(equipment ~= nil)
+  if not client.uiLoaded then return end
+  local itemData = {}
+  for name, item in pairs(Items) do
+    if Magazines.isMagazine(name) then itemData[name] = inventoryItemData(item, item.count) end
+  end
+  SendNUIMessage({ action = 'pockitInventory:addItemDefinitions', data = itemData })
+end
+
+function client.configureEquipment(factory)
+  if factory then assert(type(IsRawKeyDown) == 'function', 'Equipment requires raw keyboard input') end
+  local nextEquipment = factory and factory(equipmentContext) or nil
+  if nextEquipment then
+    assert(type(nextEquipment.slots) == 'table', 'Invalid Equipment slots')
+    for _, name in ipairs({
+      'ready', 'set', 'bindHand', 'refill', 'openPouch', 'showFigure', 'refreshSlots', 'cancel',
+    }) do
+      assert(type(nextEquipment[name]) == 'function', ('Missing Equipment function %s'):format(name))
+    end
+  end
+
+  if equipment then equipment.cancel() end
+  if akimbo then akimbo.stop() end
+  equipment = nextEquipment
+  if equipment and currentWeapon then
+    local mark = currentWeapon.metadata.pockitEquipment
+    local slot = type(mark) == 'table' and equipment.slots[mark.id]
+    if not slot or slot.kind ~= 'hand' then currentWeapon = Weapon.Disarm(currentWeapon, true) end
+  end
+  registerStandaloneHotkeys()
+  refreshMagazineControls()
+end
+
+if AimrkAkimbo then
+  akimbo = AimrkAkimbo({
+    getItem = function(name) return Items[name] end,
+    canStay = function()
+      return equipment and PlayerData.loaded and not PlayerData.dead and not IsPedFatallyInjured(cache.ped)
+        and client.player:get('canUseWeapons') and not invOpen and not invBusy and not usingItem
+        and not EnableWeaponWheel and not IsNuiFocused() and not IsPauseMenuActive()
+    end,
+    canDraw = function() return not lib.progressActive() and (not currentWeapon or currentWeapon.timer == 0) end,
+    holster = function()
+      if currentWeapon then currentWeapon = Weapon.Disarm(currentWeapon, true) end
     end,
   })
+end
+
+lib.onCache('ped', function(ped)
+  if equipment then equipment.showFigure(ped) end
+end)
+
+AddEventHandler('ox_inventory:updateInventory', function()
+  if equipment then equipment.refreshSlots() end
+end)
+
+for action, name in pairs({
+  pockitEquipmentReady = 'ready',
+  pockitEquipmentSet = 'set',
+  pockitEquipmentBindHand = 'bindHand',
+  pockitEquipmentDrawAkimbo = 'drawAkimbo',
+  pockitEquipmentRefill = 'refill',
+  pockitEquipmentOpenPouch = 'openPouch',
+}) do
+  RegisterNUICallback(action, function(data, cb)
+    if not equipment or type(equipment[name]) ~= 'function' then return cb(false) end
+    equipment[name](data, cb)
+  end)
 end
 
 ---@type function?
@@ -1254,23 +1543,21 @@ local function registerCommands()
 		description = locale('reload_weapon'),
 		defaultKey = 'r',
 		onPressed = function(self)
+			if akimbo and akimbo.reload() then return end
 			if not currentWeapon or EnableWeaponWheel or not canUseItem(true) then return end
 
-			if Magazines and currentWeapon.metadata.pockitMagazine then
+			if Magazines and Magazines.supports(currentWeapon.name) and currentWeapon.metadata.durability > 0 then
         if invOpen or IsNuiFocused() or IsPauseMenuActive() then return end
-        return Magazines.press(currentWeapon, function() return PlayerData.inventory end, function(weapon)
+        local weapon = currentWeapon
+        return Magazines.press(weapon, function() return PlayerData.inventory end, function(weapon)
           return currentWeapon == weapon and not invOpen and not IsNuiFocused() and
             not IsPauseMenuActive() and canUseItem(true)
-        end, swapMagazine)
+        end, function(silent, mode, entry) reloadFromInventory(weapon, silent, mode, entry) end)
       end
 
 			if currentWeapon.ammo then
 				if currentWeapon.metadata.durability > 0 then
-					local slotId = Inventory.GetSlotIdWithItem(currentWeapon.ammo, { type = currentWeapon.metadata.specialAmmo }, false)
-
-					if slotId then
-						useSlot(slotId)
-					end
+					reloadLooseAmmo(currentWeapon)
 				else
 					lib.notify({ id = 'no_durability', type = 'error', description = locale('no_durability', currentWeapon.label) })
 				end
@@ -1291,21 +1578,8 @@ local function registerCommands()
 		end
 	})
 
-	for i = 1, 5 do
-    local hand = equipment and (i == 1 and equipment.slots.leftHand or i == 2 and equipment.slots.rightHand)
-		local binding = lib.addKeybind({
-			name = ('hotkey%s'):format(i),
-			description = hand and hand.label or locale('use_hotbar', i),
-			defaultKey = hand and hand.key or tostring(i),
-			onPressed = function()
-				if invOpen or EnableWeaponWheel or not invHotkeys or IsNuiFocused() then return end
-        if hand then return equipment.useHand(hand.id) end
-				useSlot(i)
-			end
-		})
-    if hand then equipment.setBinding(hand.id, binding) end
-	end
-  if equipment then equipment.registerBindings() end
+  inventoryCommandsReady = true
+  registerStandaloneHotkeys()
 
 	registerCommands = nil
 end
@@ -1752,41 +2026,46 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 
 	while not client.uiLoaded do Wait(50) end
 
-  local ItemData = {}
-  for _, item in pairs(Items) do
-    ItemData[item.name] = inventoryItemData(item, 0)
-  end
-  for _, slot in pairs(PlayerData.inventory) do
-    local data = ItemData[slot.name]
-    if data then data.count = data.count + slot.count end
-  end
-
-  local clothingImages = {}
-  for kind, filename in pairs({
-    inner = 'pokit_clothing_inner.png',
-    pants = 'pokit_clothing_pants.png',
-  }) do
-    local path = 'lib/ox_inventory/web/images/' .. filename
-    if LoadResourceFile(shared.resource, path) then
-      clothingImages[kind] = ('https://cfx-nui-%s/%s'):format(shared.resource, path)
+  function client.refreshInventoryUi()
+    local gridOnly = IsInventoryGridOnlyUi()
+    local itemData = {}
+    for _, item in pairs(Items) do
+      itemData[item.name] = inventoryItemData(item, 0)
     end
-  end
+    for _, slot in pairs(PlayerData.inventory) do
+      local definition = itemData[slot.name]
+      if definition then definition.count = definition.count + slot.count end
+    end
 
-	SendNUIMessage({
-		action = 'init',
-		data = {
-			locale = uiLocales,
-			items = ItemData,
-			clothingImages = clothingImages,
-			leftInventory = {
-				id = cache.playerId,
-				slots = shared.playerslots,
-				items = PlayerData.inventory,
-				maxWeight = shared.playerweight,
-			},
-			imagepath = client.imagepath
-		}
-	})
+    local clothingImages = {}
+    for kind, filename in pairs({
+      inner = 'pokit_clothing_inner.png',
+      pants = 'pokit_clothing_pants.png',
+    }) do
+      local path = 'lib/ox_inventory/web/images/' .. filename
+      if LoadResourceFile(shared.resource, path) then
+        clothingImages[kind] = ('https://cfx-nui-%s/%s'):format(shared.resource, path)
+      end
+    end
+
+    SendNUIMessage({
+      action = 'init',
+      data = {
+        locale = uiLocales,
+        items = itemData,
+        clothingImages = clothingImages,
+        leftInventory = {
+          id = gridOnly and cache.serverId or cache.playerId,
+          type = gridOnly and 'player' or nil,
+          slots = shared.playerslots,
+          items = PlayerData.inventory,
+          maxWeight = shared.playerweight,
+        },
+        imagepath = client.imagepath,
+      },
+    })
+  end
+  client.refreshInventoryUi()
 
 	PlayerData.loaded = true
 
@@ -1932,7 +2211,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 			if currentWeapon and currentWeapon.timer then
 				DisableControlAction(0, 80, true)
 				DisableControlAction(0, 140, true)
-				if Magazines and currentWeapon.metadata.pockitMagazine then DisableControlAction(0, 45, true) end
+				if Magazines and Magazines.supports(currentWeapon.name) then DisableControlAction(0, 45, true) end
 
 				if currentWeapon.metadata.durability <= 0 or not currentWeapon.timer then
 					DisablePlayerFiring(playerId, true)
@@ -1950,12 +2229,8 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 						TriggerServerEvent('ox_inventory:updateWeapon', 'ammo', weaponAmmo, false, nil, magazine and magazine.revision)
 
 						if client.autoreload and currentWeapon.ammo and GetAmmoInPedWeapon(playerPed, currentWeapon.hash) == 0 then
-							if magazine then
-								CreateThread(function() swapMagazine(true) end)
-							else
-								local slotId = Inventory.GetSlotIdWithItem(currentWeapon.ammo, { type = currentWeapon.metadata.specialAmmo }, false)
-								if slotId then CreateThread(function() useSlot(slotId) end) end
-							end
+							local weapon = currentWeapon
+							CreateThread(function() reloadFromInventory(weapon, true) end)
 						end
 
 					elseif currentWeapon.metadata.durability then
@@ -2039,7 +2314,7 @@ AddEventHandler('onResourceStop', function(resourceName)
 end)
 
 RegisterNetEvent('ox_inventory:viewInventory', function(left, right)
-	if source == '' then return end
+	if source == '' or not waitForInventoryUi() then return end
 
 	client.player:set('invOpen', true)
 	SetInterval(client.interval, 100)
@@ -2077,9 +2352,36 @@ RegisterNUICallback('pockitQuickMoveHeld', function(data, cb)
   cb(1)
 end)
 
-if storageWindow then
+do
+  RegisterNUICallback('pockitStorageWindowBankBalance', function(_, cb)
+    if not storageWindow or invOpen ~= true or shared.framework ~= 'qbx' or GetResourceState('qbx_core') ~= 'started' then
+      return cb({})
+    end
+    local player = exports.qbx_core:GetPlayerData()
+    cb({ bank = player and player.money and player.money.bank })
+  end)
+
+  RegisterNetEvent('QBCore:Player:SetPlayerData', function(data)
+    if source ~= 65535 or shared.framework ~= 'qbx' or not storageWindow or invOpen ~= true then return end
+    local balance = data and data.money and data.money.bank
+    if type(balance) == 'number' then SendNUIMessage({ action = 'pockitStorageWindow:bankBalance', data = balance }) end
+  end)
+
+  RegisterNUICallback('pockitStorageWindowShowcase', function(data, cb)
+    if not storageWindow or type(data) ~= 'table' then return cb(false) end
+    if not data.slot then
+      TriggerEvent('ptech_pokit_window:showcaseSelection')
+      return cb(true)
+    end
+    if invOpen ~= true or type(data.slot) ~= 'number' or data.slot < 1 or data.slot % 1 ~= 0 then return cb(false) end
+    local item = PlayerData.inventory[data.slot]
+    if not item or item.name ~= data.name then return cb(false) end
+    TriggerEvent('ptech_pokit_window:showcaseSelection', data.slot, item.name)
+    cb(true)
+  end)
+
   RegisterNUICallback('pockitStorageWindowTextFocus', function(data, cb)
-    if invOpen and type(data) == 'table' and type(data.focused) == 'boolean' then
+    if storageWindow and invOpen and type(data) == 'table' and type(data.focused) == 'boolean' then
       windowTextFocused = data.focused
       SetNuiFocusKeepInput(not windowTextFocused)
     end
@@ -2087,27 +2389,40 @@ if storageWindow then
   end)
 
   RegisterNUICallback('pockitStorageWindowRenameCatalog', function(data, cb)
-    if not invOpen or type(data) ~= 'table' then return cb(false) end
+    if not storageWindow or not invOpen or type(data) ~= 'table' then return cb(false) end
     cb(lib.callback.await('pockitStorageWindow:renameCatalog', 500, data) or false)
   end)
 
+  RegisterNUICallback('pockitStorageWindowAdminAccess', function(_, cb)
+    if not storageWindow then return cb(false) end
+    local ok, allowed = pcall(lib.callback.await, 'pockitStorageWindow:adminAccess', false)
+    if not ok then return cb({}) end
+    cb(allowed == true)
+  end)
+
   RegisterNUICallback('pockitStorageWindowCatalog', function(_, cb)
+    if not storageWindow then return cb(false) end
     local catalog = lib.callback.await('pockitStorageWindow:catalog', 500)
     if type(catalog) ~= 'table' then return cb(false) end
     for _, entry in ipairs(catalog) do
       local item = Items(entry.name)
       entry.image = (item and item.client and item.client.image) or ('%s/%s.png'):format(client.imagepath, entry.name)
+      entry.originalImage = item and item.client and item.client.originalImage
     end
     cb(catalog)
   end)
 
   local function mutateLibrary(callback, data, cb)
-    if not invOpen or invBusy or openingWindow or swapActive or usingItem then return cb({ ok = false }) end
+    if not storageWindow or not invOpen or invBusy or openingWindow or swapActive or usingItem then return cb({ ok = false }) end
     swapActive = true
     local ok, result = pcall(lib.callback.await, callback, false, data)
     swapActive = false
     cb(ok and result or { ok = false })
   end
+
+  RegisterNUICallback('pockitStorageWindowSaveItemDescription', function(data, cb)
+    mutateLibrary('pockitStorageWindow:saveItemDescription', data, cb)
+  end)
 
   RegisterNUICallback('pockitStorageWindowGrant', function(data, cb)
     mutateLibrary('pockitStorageWindow:grant', data, cb)
@@ -2117,8 +2432,37 @@ if storageWindow then
     mutateLibrary('pockitStorageWindow:remove', data, cb)
   end)
 
+  RegisterNUICallback('pockitStorageWindowRecover', function(data, cb)
+    mutateLibrary('pockitStorageWindow:recover', data, cb)
+  end)
+
+  local regenSession
+  RegisterNUICallback('pockitStorageWindowRegenState', function(_, cb)
+    cb(regenSession ~= nil)
+  end)
+
+  RegisterNetEvent('pockitStorageWindow:regen', function(enabled)
+    if source ~= 65535 or type(enabled) ~= 'boolean' or enabled == (regenSession ~= nil) then return end
+    local session = enabled and {} or nil
+    regenSession = session
+    SendNUIMessage({ action = 'pockitStorageWindow:regenState', data = enabled })
+    if not session then return end
+
+    while regenSession == session do
+      Wait(1000)
+      if regenSession ~= session then break end
+      local ped = playerPed
+      local deathState = LocalPlayer.state['qbx_medical:deathState']
+      if storageWindow and PlayerData.loaded and not PlayerData.dead and ped and ped ~= 0 and
+          not IsPedFatallyInjured(ped) and (not deathState or deathState == 1) then
+        local health, maximum = GetEntityHealth(ped), GetEntityMaxHealth(ped)
+        if health > 0 and health < maximum then SetEntityHealth(ped, math.min(health + 10, maximum)) end
+      end
+    end
+  end)
+
   RegisterNUICallback('pockitStorageWindowMoveAll', function(data, cb)
-    if not invOpen or activeWindow == nil or invBusy or openingWindow or swapActive or usingItem or
+    if not storageWindow or not invOpen or activeWindow == nil or invBusy or openingWindow or swapActive or usingItem or
         type(data) ~= 'table' or data.windowId ~= (currentInventory.id or cache.serverId) or
         (data.direction ~= 'toLeft' and data.direction ~= 'toRight') then return cb(false) end
     if currentInventory == defaultInventory and
@@ -2130,10 +2474,10 @@ if storageWindow then
   end)
 end
 
-if StorageWeaponRules then
+do
   local settingsKey = 'pockit:grid:itemSettings'
   local function applyGridSettings(settings)
-    if type(settings) ~= 'table' or type(settings.items) ~= 'table' then return end
+    if not StorageWeaponRules or type(settings) ~= 'table' or type(settings.items) ~= 'table' then return end
     for name, value in pairs(settings.items) do
       local item = Items(name)
       if item then StorageWeaponRules.applySettings(item, value) end
@@ -2146,63 +2490,85 @@ if StorageWeaponRules then
   end)
   applyGridSettings(GlobalState[settingsKey])
   RegisterNetEvent('pockit:grid:layoutSaved', function(kind, id, owner, layout)
-    if source ~= 65535 then return end
+    if not StorageWeaponRules or source ~= 65535 then return end
     SendNUIMessage({ action = 'pockitGrid:layoutSaved', data = { type = kind, id = id, owner = owner, layout = layout } })
   end)
   AddEventHandler('ptech_pokit_core:applyGridSettings', function(items)
     local settings = GlobalState[settingsKey]
-    if not settings then return end
+    if not StorageWeaponRules or not settings then return end
     for name, item in pairs(items) do
       if settings.items[name] then StorageWeaponRules.applySettings(item, settings.items[name]) end
     end
   end)
 
-  if storageWindow then
-    RegisterNUICallback('pockitGridItemSettings', function(data, cb)
-      if not invOpen or type(data) ~= 'table' then return cb(false) end
-      cb(lib.callback.await('pockit:grid:itemSettings', false, data.name) or false)
-    end)
-
-    RegisterNUICallback('pockitGridSaveItemSettings', function(data, cb)
-      if not invOpen or type(data) ~= 'table' then return cb({ ok = false }) end
-      cb(lib.callback.await('pockit:grid:saveItemSettings', false, data) or { ok = false })
-    end)
-
-    RegisterNUICallback('pockitStorageWindowMoveGroup', function(data, cb)
-      if not invOpen or invBusy or openingWindow or swapActive or usingItem or currentInventory.ignoreSecurityChecks then
-        return cb(false)
-      end
-      swapActive = true
-      local ok, result = pcall(lib.callback.await, 'pockitStorageWindow:moveGroup', false, data)
-      swapActive = false
-      cb(ok and result == true)
-    end)
+  local function callGrid(name, data)
+    if not StorageWeaponRules then return false end
+    local ok, result = pcall(lib.callback.await, name, false, data)
+    return ok and result or false
   end
 
+  RegisterNUICallback('pockitGridItemSettings', function(data, cb)
+    if not storageWindow or not invOpen or type(data) ~= 'table' then return cb(false) end
+    cb(callGrid('pockit:grid:itemSettings', data.name))
+  end)
+
+  RegisterNUICallback('pockitGridSaveItemSettings', function(data, cb)
+    if not storageWindow or not invOpen or type(data) ~= 'table' then return cb({ ok = false }) end
+    cb(callGrid('pockit:grid:saveItemSettings', data) or { ok = false })
+  end)
+
+  RegisterNUICallback('pockitStorageWindowMoveGroup', function(data, cb)
+    if not StorageWeaponRules or not storageWindow or not invOpen or invBusy or openingWindow or swapActive or usingItem or currentInventory.ignoreSecurityChecks then
+      return cb(false)
+    end
+    swapActive = true
+    local ok, result = pcall(lib.callback.await, 'pockitStorageWindow:moveGroup', false, data)
+    swapActive = false
+    cb(ok and result == true)
+  end)
+
   RegisterNUICallback('pockitGridLayout', function(data, cb)
-    if type(data) ~= 'table' or type(data.slots) ~= 'number' or data.slots < 1 or data.slots % 1 ~= 0
+    local rules = StorageWeaponRules
+    if not rules or type(data) ~= 'table' or type(data.slots) ~= 'number' or data.slots < 1 or data.slots % 1 ~= 0
         or type(data.items) ~= 'table' then return cb(false) end
     local items = {}
+    local isPlayer = data.type == 'player' and (data.id == cache.serverId or data.id == cache.playerId)
+    local equipmentRules = isPlayer and StorageEquipmentRules
+    local ammoRows = equipmentRules and equipmentRules.ammoRows(PlayerData.inventory)
     for _, entry in ipairs(data.items) do
       if type(entry) == 'table' and type(entry.slot) == 'number'
           and entry.slot >= 1 and entry.slot <= data.slots and entry.slot % 1 == 0
           and type(entry.name) == 'string' then
-        items[entry.slot] = { name = entry.name }
+        local actual = equipmentRules and PlayerData.inventory and PlayerData.inventory[entry.slot]
+        local mark = actual and actual.name == entry.name and actual.metadata and actual.metadata.pockitEquipment
+        items[entry.slot] = { name = entry.name, reserved = type(mark) == 'table' and equipmentRules.reserves(mark.id, ammoRows) }
       end
     end
-    local layout = StorageWeaponRules.layout(data.slots, items, Items)
+    local ok, layout = pcall(rules.layout, data.slots, items, Items, function(entry) return entry.reserved end)
+    if not ok then return cb(false) end
     if layout then
       layout.settingsVersion = GlobalState[settingsKey]?.revision or 0
       if data.restorePlayerLayout == true and PlayerData.loaded then
-        layout.savedPlayerLayout = lib.callback.await('pockit:grid:loadPlayerLayout', false, { type = data.type, id = data.id })
+        layout.savedPlayerLayout = callGrid('pockit:grid:loadPlayerLayout', { type = data.type, id = data.id })
       end
     end
-    cb(layout or false)
+    cb(rules == StorageWeaponRules and layout or false)
+  end)
+
+  RegisterNUICallback('pockitGridUseQuickKey', function(data, cb)
+    if not IsInventoryGridOnlyUi() or not client.uiLoaded or not PlayerData.loaded or invOpen or
+        EnableWeaponWheel or not invHotkeys or IsNuiFocused() or type(data) ~= 'table' or
+        type(data.slot) ~= 'number' then return cb(false) end
+
+    local item = PlayerData.inventory[data.slot]
+    if not item or item.name ~= data.name then return cb(false) end
+    cb(true)
+    useSlot(data.slot)
   end)
 
   RegisterNUICallback('pockitGridSavePlayerLayout', function(snapshot, cb)
     if not PlayerData.loaded or type(snapshot) ~= 'table' then return cb(false) end
-    cb(lib.callback.await('pockit:grid:savePlayerLayout', false, snapshot) or false)
+    cb(callGrid('pockit:grid:savePlayerLayout', snapshot))
   end)
 end
 

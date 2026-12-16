@@ -13,7 +13,7 @@ local hookBatch = {
 
 return function(Inventory, Items, triggerHooks, getClosestStashCoords)
   local function canAccess(player, right)
-    if Inventory.Lock or Inventory(player.id) ~= player or Inventory(right.id) ~= right or player.inspecting or
+    if not StorageGrid or not StorageWindowEnabled or Inventory.Lock or Inventory(player.id) ~= player or Inventory(right.id) ~= right or player.inspecting or
         player.open ~= right.id or not right.openedBy[player.id] then return false end
 
     local ped = GetPlayerPed(player.id)
@@ -36,7 +36,7 @@ return function(Inventory, Items, triggerHooks, getClosestStashCoords)
   end
 
   lib.callback.register('pockitStorageWindow:moveGroup', function(source, data)
-    if type(data) ~= 'table' or type(data.moves) ~= 'table' or #data.moves < 1 then return false end
+    if not StorageGrid or type(data) ~= 'table' or type(data.moves) ~= 'table' or #data.moves < 1 then return false end
     local player = Inventory(source)
     local right = player and player.player and player.open and player.open ~= player.id and Inventory(player.open)
     if not right or not storageTypes[right.type] or not canAccess(player, right) then return false end
@@ -98,8 +98,14 @@ return function(Inventory, Items, triggerHooks, getClosestStashCoords)
         if projected[slot] then return false end
         projected[slot] = entry
       end
+      local equipment = StorageEquipmentRules
+      local ammoRows = to.player and equipment and equipment.ammoRows(projected, to.owner)
+      local function isReserved(entry)
+        return equipment.reserves(equipment.assignment(to.owner, entry), ammoRows)
+      end
       return (from.type == 'container' or to.weight + delta <= to.maxWeight) and
-        StorageWeaponRules.validatePositions(to.slots, projected, Items, data.positions)
+        StorageWeaponRules.validatePositions(to.slots, projected, Items, data.positions,
+          to.player and equipment and isReserved or nil)
     end
     if not targetFits() then return false end
 

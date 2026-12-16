@@ -1,0 +1,328 @@
+.pockit-equipment {
+  --pockit-figure-padding: var(--pokit-panel-padding, 0.55rem);
+  --pockit-standard-slot-width: calc(var(--pokit-slot-height, 10.42vh) * 10.2 / 10.42);
+  --pockit-standard-slot-height: max(2.7rem, var(--pokit-slot-height, 10.42vh));
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--pokit-theme-menu, #22232c) 84%, transparent);
+}
+
+.pockit-equipment-figure {
+  position: absolute;
+  inset-block-start: var(--pockit-figure-padding);
+  inset-inline: 0;
+  margin-inline: auto;
+  display: block;
+  width: min(100%, calc((var(--pokit-panel-height, 70vh) - 2 * var(--pockit-figure-padding)) / 2));
+  height: calc(100% - 2 * var(--pockit-figure-padding));
+  min-height: 0;
+  object-fit: cover;
+  object-position: 74% 50%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pockit-equipment-figure[data-body="female"] { object-position: 26% 50%; }
+
+.pockit-equipment-hands {
+  position: absolute;
+  z-index: 1;
+  color: var(--pokit-theme-text, #c1c2c5);
+  font: 500 0.7rem Roboto, sans-serif;
+}
+
+.pockit-equipment-hands {
+  inset-block-start: var(--pokit-panel-padding, 0.55rem);
+  inset-inline-start: var(--pokit-panel-padding, 0.55rem);
+  --pockit-compact-cell: clamp(1.5rem, 5vh, 2.6rem);
+  --pockit-hand-width: calc(2 * var(--pockit-standard-slot-width) + 2px);
+  inline-size: min(max(var(--pockit-hand-width), calc(4 * var(--pockit-compact-cell) + 6px)), calc(100% - 2 * var(--pockit-figure-padding)));
+  max-block-size: calc(100% - 2 * var(--pockit-figure-padding) - var(--pockit-standard-slot-height) - 0.3rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.pockit-equipment-akimbo-control {
+  grid-area: 2 / 4;
+  display: grid;
+  min-width: 0;
+}
+
+.pockit-equipment-akimbo {
+  display: grid;
+  justify-items: center;
+  min-inline-size: 2rem;
+  padding: 0.15rem 0.25rem;
+  border: 1px solid var(--pokit-theme-border, #0003);
+  border-radius: 0.3rem;
+  background: var(--pokit-theme-menu, #22232c);
+  color: inherit;
+  cursor: pointer;
+}
+
+.pockit-equipment-akimbo:hover { background: var(--pokit-theme-menu-hover, #33343f); }
+.pockit-equipment-akimbo svg { width: 1.35rem; height: 1.15rem; fill: currentColor; }
+.pockit-equipment-akimbo-key { font-size: 0.65rem; }
+
+.pockit-equipment-ammo-rows {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, var(--pockit-compact-cell)));
+  grid-auto-rows: var(--pockit-compact-cell);
+  gap: 2px;
+  margin-block-start: 0.25rem;
+}
+
+.pockit-equipment-quick-keys {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: var(--pockit-figure-padding);
+  inset-inline-start: var(--pockit-figure-padding);
+  display: grid;
+  inline-size: min(calc(3 * var(--pockit-standard-slot-width) + 4px), calc(100% - 2 * var(--pockit-figure-padding)));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  color: var(--pokit-theme-text, #c1c2c5);
+  font: 500 0.7rem Roboto, sans-serif;
+}
+
+.pockit-equipment-quick-keys:empty { display: none; }
+
+.pockit-equipment-quick-cell {
+  position: relative;
+  min-width: 0;
+}
+
+.pockit-equipment-quick-cell > .inventory-slot {
+  box-sizing: border-box;
+  height: var(--pockit-standard-slot-height);
+}
+
+.pockit-equipment-quick-cell > .pokit-grid-equipment-reserved {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.pockit-equipment-quick-hint {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+}
+
+.pockit-hand-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.pockit-hand-slots { inline-size: min(100%, var(--pockit-hand-width)); }
+
+.pockit-equipment .pockit-equipment-slot {
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  height: var(--pokit-slot-height, 10.42vh);
+  min-height: 2.7rem;
+  background: var(--pokit-theme-slot, #0c0c0c66);
+  border: 1px inset var(--pokit-theme-border, #0003);
+  border-radius: 2.5%;
+  overflow: hidden;
+}
+
+.pockit-equipment .pockit-equipment-slot.pockit-equipment-drop {
+  background: var(--pokit-theme-menu-hover, #33343f);
+  border-color: var(--pokit-theme-focus, #fff6);
+}
+
+.pockit-equipment .pockit-equipment-compact {
+  height: clamp(1.5rem, 5vh, 2.6rem);
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pockit-equipment-compact::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  opacity: 0.28;
+  background: center / contain no-repeat var(--pockit-slot-mark);
+  pointer-events: none;
+}
+
+.pockit-equipment-compact[data-equipment-kind="ammo"] { --pockit-slot-mark: var(--pockit-ammo-image); }
+.pockit-equipment-compact[data-equipment-kind="magazine"] { --pockit-slot-mark: var(--pockit-magazine-image); }
+.pockit-equipment-compact[data-equipment-kind="ammoPouch"]::before {
+  background: var(--pokit-theme-text, #c1c2c5);
+  mask: var(--pockit-ammo-pouch-image) center / contain no-repeat;
+}
+.pockit-equipment-compact[data-equipment-kind="ammoPouch"].pockit-equipment-occupied::before { opacity: 0; }
+.pockit-equipment-compact.pockit-equipment-occupied::before { opacity: 0.12; }
+.pockit-equipment-compact .pockit-equipment-heading { position: absolute; inset: auto 0.12rem 0.05rem; min-height: 0; }
+.pockit-equipment-compact .inventory-slot-label-box { display: none; }
+.pockit-equipment-compact .pockit-item-icon { grid-area: 1 / 1; max-width: 82%; max-height: 82%; }
+.pockit-equipment-compact .pockit-equipment-refill { inset: 0; font-size: 1.25rem; }
+
+.pockit-equipment-two-handed { grid-column: span 2; }
+.pockit-equipment-two-handed > .pockit-equipment-heading { justify-content: space-between; }
+.pockit-equipment-occupied { cursor: grab; }
+.pockit-equipment-occupied:active { cursor: grabbing; }
+.pockit-equipment-dragging { opacity: 0.45; }
+.pockit-equipment .pockit-equipment-two-handed .pockit-item-icon { width: min(100%, 16vh); }
+
+.pockit-equipment-hand-mark {
+  place-self: center;
+  color: var(--pokit-theme-text, #c1c2c5);
+  opacity: 0.26;
+  font: 1.75rem/1 "Segoe UI Symbol", sans-serif;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+[data-equipment-slot="leftHand"] .pockit-equipment-hand-mark { transform: scaleX(-1); }
+.pokit-grid-equipment-reserved { visibility: hidden; pointer-events: none; }
+.pokit-equipment-return-drag .pokit-grid-equipment-reserved { visibility: visible; pointer-events: auto; }
+.pokit-equipment-return-drag .pokit-grid-equipment-reserved > .inventory-slot { opacity: 0.45 !important; }
+
+.pockit-equipment-key-menu {
+  position: fixed;
+  z-index: 1500;
+  display: grid;
+  min-width: 12rem;
+  max-width: 14rem;
+  padding: 0.2rem;
+  border: 1px solid var(--pokit-theme-border, #0006);
+  border-radius: 0.25rem;
+  background: var(--pokit-theme-menu, #22232c);
+  color: var(--pokit-theme-text, #c1c2c5);
+  font: 400 0.8rem Roboto, sans-serif;
+}
+
+.pockit-equipment-key-menu[hidden] { display: none; }
+.pockit-equipment-key-menu :is(button, span) { padding: 0.45rem 0.55rem; }
+.pockit-equipment-key-menu button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pockit-equipment-key-menu button:is(:hover, :focus-visible) { background: var(--pokit-theme-menu-hover, #33343f); }
+
+.pockit-equipment-heading {
+  display: flex;
+  align-items: center;
+  min-height: 1.05rem;
+  gap: 0.2rem;
+  z-index: 1;
+}
+
+.pockit-equipment-rounds {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.pockit-equipment-slot .pockit-item-icon {
+  place-self: center;
+  width: min(100%, 7vh);
+  height: 100%;
+  min-height: 0;
+  max-height: 7vh;
+  pointer-events: none;
+}
+
+.pockit-equipment-slot .inventory-slot-label-box {
+  grid-row: 3;
+  min-width: 0;
+  line-height: 1;
+}
+
+.pockit-equipment-spent .pockit-item-icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.pockit-equipment-refill {
+  position: absolute;
+  inset: 1.05rem 0 1rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #da746eaa;
+  font: 1.8rem/1 Roboto, sans-serif;
+  cursor: pointer;
+}
+
+.pockit-equipment-refill:hover, .pockit-equipment-refill:focus-visible { color: #f18a83; }
+
+.pockit-equipment-status { margin-top: 0.25rem; color: #ffd5b0; }
+.pockit-equipment-status:empty { display: none; }
+
+.pockit-item-icon { width: 1.65rem; height: 1.65rem; object-fit: contain; }
+:is(.inventory-slot, .pokit-grid-hitbox)[data-pockit-equipped="true"] { filter: grayscale(100%) brightness(72%) !important; }
+.pockit-equipment-enabled :is([data-pockit-player-slot="1"], [data-pockit-player-slot="2"]) .inventory-slot-number,
+.pockit-equipment-enabled .hotbar-item-slot:nth-child(-n+2) { display: none; }
+.pockit-equipment-akimbo-bound :is([data-pockit-player-slot="3"] .inventory-slot-number, .hotbar-item-slot:nth-child(3)) { display: none; }
+.pockit-equipment-enabled :is([data-pockit-player-slot="3"], .hotbar-item-slot:nth-child(3)) { --pockit-quick-label: var(--pockit-inventory-key-3, "3"); }
+.pockit-equipment-enabled :is([data-pockit-player-slot="4"], .hotbar-item-slot:nth-child(4)) { --pockit-quick-label: var(--pockit-inventory-key-4, "4"); }
+.pockit-equipment-enabled :is([data-pockit-player-slot="5"], .hotbar-item-slot:nth-child(5)) { --pockit-quick-label: var(--pockit-inventory-key-5, "5"); }
+.pockit-equipment-enabled :is([data-pockit-player-slot="3"], [data-pockit-player-slot="4"], [data-pockit-player-slot="5"], .hotbar-item-slot:nth-child(n+3)) .inventory-slot-number { font-size: 0; }
+.pockit-equipment-enabled :is([data-pockit-player-slot="3"], [data-pockit-player-slot="4"], [data-pockit-player-slot="5"], .hotbar-item-slot:nth-child(n+3)) .inventory-slot-number::after {
+  content: var(--pockit-quick-label);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 1200px) {
+  .pockit-equipment-enabled .inventory-wrapper { gap: 10px; }
+}
+
+@media (max-width: 850px) {
+  .pockit-equipment-enabled .inventory-wrapper { flex-wrap: wrap; align-content: center; }
+}
+
+.pockit-pouch-wheel {
+  --wheel-radius: clamp(5.8rem, 16vh, 10rem);
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #f4f5f8;
+  font: 500 0.87rem Roboto, sans-serif;
+  pointer-events: none;
+}
+
+.pockit-pouch-wheel[hidden] { display: none; }
+
+.pockit-wheel-center,
+.pockit-wheel-slot {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: #181a25ed;
+  border: 1px solid #fffffe46;
+  border-radius: 7px;
+}
+
+.pockit-wheel-center { min-width: 7.2rem; max-width: 11rem; padding: 0.7rem; gap: 0.18rem; }
+.pockit-wheel-hint { color: #c0c9d8; font-size: 0.7rem; }
+.pockit-wheel-slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3.2rem;
+  height: 3.2rem;
+  transform: translate(calc(-50% + var(--wheel-x) * var(--wheel-radius)), calc(-50% + var(--wheel-y) * var(--wheel-radius)));
+}
+
+.pockit-wheel-selected { outline: 2px solid #aedaf7; background: #304557; }
+.pockit-wheel-index { position: absolute; top: 0.18rem; left: 0.28rem; font-size: 0.68rem; }
+.pockit-wheel-slot .pockit-item-icon { width: 2.1rem; height: 2.1rem; }
+.pockit-wheel-count { position: absolute; bottom: 0.15rem; right: 0.28rem; font-size: 0.68rem; }

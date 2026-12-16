@@ -7,6 +7,37 @@ end
 
 local ItemList = {}
 local isServer = IsDuplicityVersion()
+local gridDefaults = setmetatable({}, { __mode = 'k' })
+
+local function gridDefinition(item, rules, settings)
+  local original = gridDefaults[item] or item
+  local definition = table.clone(item)
+  definition.stack, definition.storage = original.stack, original.storage
+  if rules then
+    if not item.ammo and not item.component and not item.tint then rules.apply(definition, item.name, item.weapon == true) end
+    if settings then rules.applySettings(definition, settings) end
+  end
+  return definition
+end
+
+-- Existing item and slot weights must stay consistent when the provider is switched.
+-- Boot-time overrides are sent with the item bootstrap and stay fixed for this Core session.
+function ConfigureInventoryGridItems(rules, settings, bootWeights)
+  local staged, weights = {}, {}
+  for _, item in pairs(ItemList) do
+    if not staged[item] then
+      local definition = gridDefinition(item, rules, settings and settings[item.name])
+      if bootWeights == true and definition.weight ~= item.weight then weights[item.name] = definition.weight end
+      if bootWeights ~= true then definition.weight = type(bootWeights) == 'table' and bootWeights[item.name] or item.weight end
+      staged[item] = definition
+    end
+  end
+  for item, definition in pairs(staged) do
+    gridDefaults[item] = rules and (gridDefaults[item] or { stack = item.stack, storage = item.storage }) or nil
+    item.stack, item.storage, item.weight = definition.stack, definition.storage, definition.weight
+  end
+  return weights
+end
 
 local function setImagePath(path)
     if path then
@@ -16,7 +47,6 @@ end
 
 ---@param data OxItem
 local function newItem(data, external)
-  if StorageWeaponRules then StorageWeaponRules.apply(data, data.name, false) end
 	data.weight = data.weight or 0
 
 	if data.close == nil then
@@ -66,6 +96,7 @@ local function newItem(data, external)
         end
 
         clientData.image = setImagePath(clientData.image)
+        clientData.originalImage = setImagePath(clientData.originalImage)
 
         if clientData.propTwo then
             clientData.prop = clientData.prop and { clientData.prop, clientData.propTwo } or clientData.propTwo
@@ -74,6 +105,15 @@ local function newItem(data, external)
 	end
 
     ::continue::
+  if StorageWeaponRules then
+    local ok, definition = pcall(gridDefinition, data, StorageWeaponRules)
+    if ok then
+      gridDefaults[data] = { stack = data.stack, storage = data.storage }
+      data.stack, data.storage = definition.stack, definition.storage
+    else
+      warn(('Could not apply Grid shape to new item "%s": %s'):format(data.name, definition))
+    end
+  end
 	ItemList[data.name] = data
 end
 
@@ -88,31 +128,35 @@ for type, data in pairs(lib.load('data.weapons') or {}) do
 			v.model = v.model or k -- actually weapon type or such? model for compatibility
 			v.hash = joaat(v.model)
 			v.stack = v.throwable and true or false
-			if StorageWeaponRules then StorageWeaponRules.apply(v, k) end
 			v.durability = v.durability or 0.05
 			v.weapon = true
 
-			if not isServer and (k == 'WEAPON_APPISTOL' or k == 'WEAPON_CARBINERIFLE') then
+			if not isServer and not v.throwable then
 				v.buttons = v.buttons or {}
 				v.buttons[#v.buttons + 1] = {
+					provider = 'ptech_aimrk_custom',
 					label = 'カスタムを開く',
+					available = function()
+						return exports.ptech_aimrk_custom:supportsWeapon(k)
+					end,
 					action = function(slot)
-						if GetResourceState('ptech_pokit_weapon_custom') ~= 'started' then
+						if GetResourceState('ptech_aimrk_custom') ~= 'started' then
 							return lib.notify({ type = 'error', description = 'Weapon Custom が起動していません。' })
 						end
-						exports.ptech_pokit_weapon_custom:openFromSlot(slot)
+						exports.ptech_aimrk_custom:openFromSlot(slot)
 					end,
 				}
 			end
 			if not isServer then
 				v.buttons = v.buttons or {}
 				v.buttons[#v.buttons + 1] = {
+					provider = 'ptech_aimrk_core',
 					label = '性能を見る',
 					action = function(slot)
-						if GetResourceState('ptech_pokit_weapon_status') ~= 'started' then
-							return lib.notify({ type = 'error', description = 'Weapon Status が起動していません。' })
+						if GetResourceState('ptech_aimrk_core') ~= 'started' then
+							return lib.notify({ type = 'error', description = 'Aimrk Core が起動していません。' })
 						end
-						exports.ptech_pokit_weapon_status:openFromSlot(slot)
+						exports.ptech_aimrk_core:openFromSlot(slot)
 					end,
 				}
 			end
@@ -127,8 +171,9 @@ for type, data in pairs(lib.load('data.weapons') or {}) do
 			v.server = nil
 			local clientData = v.client
 
-			if clientData?.image then
+			if clientData then
                 clientData.image = setImagePath(clientData.image)
+                clientData.originalImage = setImagePath(clientData.originalImage)
 			end
 		end
 

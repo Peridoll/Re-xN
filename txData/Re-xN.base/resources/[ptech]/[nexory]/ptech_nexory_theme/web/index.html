@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>P-Tech テーマ設定</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../ui/ptech-ui.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="editor" aria-labelledby="title" hidden>
+    <header class="header">
+      <h1 id="title">テーマ設定</h1>
+      <button id="close" type="button" aria-label="閉じる">閉じる</button>
+    </header>
+    <div class="workspace">
+      <form id="theme-form">
+        <label class="theme-choice">テーマ
+          <select id="theme-list"></select>
+        </label>
+        <p id="default-note">対応画面をそれぞれの標準スタイルで表示します。</p>
+        <fieldset id="customize" hidden>
+          <legend>見た目を編集</legend>
+          <div id="colors" class="colors"></div>
+          <label class="range-row" for="opacity">パネルの不透明度 <output for="opacity" id="opacity-value"></output></label>
+          <input id="opacity" type="range" min="55" max="100" step="1">
+          <label class="range-row" for="radius">パネルの角丸 <output for="radius" id="radius-value"></output></label>
+          <input id="radius" type="range" min="0" max="24" step="1">
+          <label class="theme-name" for="name">テーマ名</label>
+          <input id="name" type="text" maxlength="64" placeholder="自分のテーマ">
+        </fieldset>
+        <div class="actions">
+          <button id="create" type="button">新しいテーマを作る</button>
+          <button id="apply" type="button">適用</button>
+          <button id="save" type="submit" class="primary">保存して適用</button>
+          <button id="delete" type="button" class="danger" hidden>削除</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+      <section class="preview" aria-labelledby="preview-title">
+        <div class="preview-header">
+          <h2 id="preview-title">プレビュー</h2>
+          <span id="preview-note">標準スタイルの表示例</span>
+        </div>
+        <div id="sample" class="sample" aria-hidden="true">
+          <div class="sample-panel" data-ptech-ui="panel">
+            <div class="sample-heading"><strong>インベントリ</strong><span data-ptech-ui="muted">3 / 6</span></div>
+            <div class="sample-slots">
+              <div class="sample-slot selected" data-ptech-ui="control" data-ptech-selected>水</div>
+              <div class="sample-slot" data-ptech-ui="control">救急キット</div>
+              <div class="sample-slot" data-ptech-ui="control">無線機</div>
+              <div class="sample-slot" data-ptech-ui="control"></div><div class="sample-slot" data-ptech-ui="control"></div><div class="sample-slot" data-ptech-ui="control"></div>
+            </div>
+          </div>
+          <div class="sample-panel" data-ptech-ui="panel">
+            <div class="sample-heading"><strong>音量設定</strong><span data-ptech-ui="muted">SoundMixer</span></div>
+            <div class="sample-level"><span data-ptech-ui="muted">無線</span><span data-ptech-ui="accent">65%</span></div>
+            <div class="sample-track"><span></span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <form method="dialog">
+        <h2 id="delete-title">保存したテーマを削除</h2>
+        <p id="delete-name"></p>
+        <div class="actions">
+          <button value="cancel" autofocus>キャンセル</button>
+          <button value="delete" class="danger">削除</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

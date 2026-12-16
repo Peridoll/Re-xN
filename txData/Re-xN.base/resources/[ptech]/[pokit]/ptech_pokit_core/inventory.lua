@@ -1,10 +1,11 @@
 local resource = GetCurrentResourceName()
 local legacyPrefix = 'lib/ox_inventory/'
 local legacyName = 'ox_inventory'
-local gridResource = 'ptech_pokit_storage_grid'
-local equipmentResource = 'ptech_pokit_storage_equipment'
-local windowResource = 'ptech_pokit_storage_window'
-local weaponResource = 'ptech_pokit_weapon_magazine'
+local gridResource = 'ptech_pokit_grid'
+local equipmentResource = 'ptech_pokit_equipment'
+local windowResource = 'ptech_pokit_window'
+local weaponResource = 'ptech_aimrk_magazine'
+local akimboResource = 'ptech_aimrk_akimbo'
 local isServer = IsDuplicityVersion()
 local runtimeExports = exports
 local functions = {}
@@ -16,6 +17,27 @@ local externalItems = {}
 local environment = setmetatable({}, { __index = _ENV })
 local inventoryUiReady = false
 local inventoryBooted = false
+local inventoryUiRevision
+local inventoryUiOptionsRead = false
+local inventoryUiReloads = 0
+local inventoryUiFallback
+local gridStateKey = 'pokit:gridProvider'
+local equipmentStateKey = 'pokit:equipmentProvider'
+local gridSettingsKey = 'pockit:grid:itemSettings'
+
+function environment.IsInventoryGridOnlyUi()
+  local modules = environment.StorageUiModules
+  return modules and modules.grid ~= nil and modules.window == nil and not inventoryUiFallback
+end
+
+local function reloadInventoryUi(fallback)
+  inventoryUiReady, inventoryUiOptionsRead = false, false
+  inventoryUiFallback = fallback
+  environment.client.uiLoaded = false
+  inventoryUiReloads = inventoryUiReloads + 1
+  inventoryUiRevision = ('%d-%d'):format(GetGameTimer(), inventoryUiReloads)
+  SendNUIMessage({ action = 'pockitStorage:reloadUi', revision = inventoryUiRevision, fallback = fallback })
+end
 
 local function markInventoryUiReady()
   inventoryUiReady = true
@@ -23,14 +45,61 @@ local function markInventoryUiReady()
   environment.client.uiLoaded = true
   local modules = environment.StorageUiModules
   if modules and next(modules) then
-    SendNUIMessage({ action = 'pockitStorage:modules', data = modules })
+    SendNUIMessage({
+      action = 'pockitStorage:modules',
+      data = { grid = modules.grid, window = modules.window, equipment = modules.window and modules.equipment },
+      revision = inventoryUiRevision,
+    })
   end
 end
 
 if not isServer then
+  RegisterNUICallback('inventoryUiOptions', function(data, cb)
+    if not inventoryBooted then return cb(false) end
+    if inventoryUiRevision and (type(data) ~= 'table' or data.revision ~= inventoryUiRevision) then
+      return cb({ revision = inventoryUiRevision, fallback = inventoryUiFallback })
+    end
+    inventoryUiOptionsRead = true
+    local modules = environment.StorageUiModules
+    cb({
+      grid = modules.grid ~= nil and not inventoryUiFallback,
+      window = modules.window ~= nil and inventoryUiFallback ~= 'stock',
+      magazine = environment.AimrkReloadOverlay ~= nil,
+    })
+  end)
+
   RegisterNUICallback('uiLoaded', function(_, cb)
+    if not inventoryUiOptionsRead then return cb(false) end
     cb(1)
-    markInventoryUiReady()
+    if not inventoryUiReady and inventoryUiRevision then
+      local revision = inventoryUiRevision
+      SetTimeout(50, function()
+        if inventoryUiReady or revision ~= inventoryUiRevision then return end
+        markInventoryUiReady()
+        if environment.PlayerData and environment.PlayerData.loaded then environment.client.refreshInventoryUi() end
+      end)
+    else
+      markInventoryUiReady()
+    end
+  end)
+
+  local recoveryPending = false
+  RegisterNUICallback('inventoryUiFallback', function(data, cb)
+    if not inventoryBooted or recoveryPending or type(data) ~= 'table' or
+        (inventoryUiRevision and data.revision ~= inventoryUiRevision) or inventoryUiFallback == 'stock' or
+        (data.fallback ~= 'grid' and data.fallback ~= 'stock') then return cb(false) end
+    recoveryPending = true
+    cb(true)
+    local revision = inventoryUiRevision
+    CreateThread(function()
+      while revision == inventoryUiRevision and not environment.client.prepareInventoryUiRecovery() do
+        Wait(100)
+      end
+      recoveryPending = false
+      if revision == inventoryUiRevision and environment.client.canReloadInventoryUi() then
+        reloadInventoryUi(inventoryUiFallback == 'grid' and 'stock' or data.fallback)
+      end
+    end)
   end)
 end
 
@@ -130,6 +199,9 @@ local storageResources = {
 local providerConvar = 'pokit:inventoryProviderSession'
 local bootstrapKey = 'pokit:inventoryBootstrap'
 local activeProviders = {}
+local bootGridWeights = {}
+local gridRevision = 0
+local equipmentRevision = 0
 
 local function module(name, owner, path)
   handlers[name] = { owner = owner, path = path }
@@ -141,25 +213,111 @@ local function readSelection()
   return value ~= '' and json.decode(value) or nil
 end
 
-local function startStorage(name)
-  local state = GetResourceState(name)
-  if state == 'started' then return name end
-  if state == 'missing' or state == 'unknown' then return false end
+local gridModules = {
+  ['pockit.grid.config'] = 'config.lua',
+  ['pockit.grid.rules'] = 'rules.lua',
+  ['pockit.grid.server'] = 'server.lua',
+}
 
-  if state == 'stopped' and StartResource(name) and GetResourceState(name) == 'started' then
-    return name
+local function checkGridFunctions(provider, methods)
+  assert(type(provider) == 'table', 'Invalid Grid module')
+  for _, name in ipairs(methods) do
+    assert(type(provider[name]) == 'function', ('Missing Grid function %s'):format(name))
   end
+end
 
-  print(('[Pokit] %s could not be started; continuing without it.'):format(name))
+local function configureGrid(enabled, initializing)
+  local ok, err = pcall(function()
+    local config, rules, grid, settings
+    if enabled then
+      for name in pairs(gridModules) do cacheModules[name], loading[name] = nil, nil end
+      config = module('pockit.grid.config', gridResource, gridModules['pockit.grid.config'])
+      assert(type(config) == 'table' and math.tointeger(config.columns) and config.columns > 0 and
+        type(config.defaults) == 'table' and math.tointeger(config.defaults.maxStack) and config.defaults.maxStack > 0 and
+        type(config.items) == 'table', 'Invalid Grid configuration')
+      rules = module('pockit.grid.rules', gridResource, gridModules['pockit.grid.rules'])
+      checkGridFunctions(rules, {
+        'apply', 'applySettings', 'stackLimit', 'layout', 'canFit', 'validatePositions', 'settings', 'normalizeSettings',
+      })
+      if isServer then
+        grid = module('pockit.grid.server', gridResource, gridModules['pockit.grid.server'])
+        checkGridFunctions(grid, { 'validSlot', 'fits', 'planAdd', 'afterConsumption', 'canExchange', 'moveCount' })
+        settings = environment.ReadInventoryGridSettings(rules)
+      else
+        settings = GlobalState[gridSettingsKey]
+      end
+    end
+
+    local weights = initializing and (isServer or bootGridWeights) or nil
+    local overrides = environment.ConfigureInventoryGridItems(rules, settings and settings.items, weights)
+    if isServer then
+      if initializing then bootGridWeights = overrides end
+      environment.PublishInventoryGridSettings(settings)
+    end
+    environment.StorageGridConfig, environment.StorageWeaponRules, environment.StorageGrid = config, rules, grid
+  end)
+  if ok then return enabled end
+
+  print(('[Pokit] Grid unavailable, using the standard inventory: %s'):format(err))
+  environment.StorageGridConfig, environment.StorageWeaponRules, environment.StorageGrid = nil, nil, nil
+  environment.ConfigureInventoryGridItems(nil, nil, not isServer and initializing and bootGridWeights or nil)
+  if isServer then environment.PublishInventoryGridSettings() end
   return false
+end
+
+local function setGridStatus(enabled)
+  activeProviders.grid = enabled and gridResource or false
+  if activeProviders.inventory ~= 'pockit' then
+    activeProviders.inventory = enabled and gridResource or 'ox_inventory'
+  end
+end
+
+local function publishGridStatus()
+  gridRevision = gridRevision + 1
+  GlobalState[gridStateKey] = { revision = gridRevision, enabled = activeProviders.grid == gridResource }
+end
+
+local function configureEquipment(enabled)
+  local configure = isServer and environment.ConfigureInventoryEquipment or environment.client.configureEquipment
+  local ok, rules = pcall(function()
+    if not enabled then return end
+
+    local side = isServer and 'server' or 'client'
+    local sideModule = 'modules.equipment.' .. side
+    for _, name in ipairs({ 'modules.equipment.config', 'modules.equipment.shared', sideModule }) do
+      cacheModules[name], loading[name] = nil, nil
+    end
+
+    local config = module('modules.equipment.config', equipmentResource, 'config.lua')
+    assert(type(config) == 'table' and type(config.slots) == 'table' and type(config.pouchItems) == 'table' and
+      type(config.holdMs) == 'number' and config.holdMs >= 0, 'Invalid Equipment configuration')
+    local shared = module('modules.equipment.shared', equipmentResource, 'shared.lua')
+    assert(type(shared) == 'table' and type(shared.slots) == 'table' and type(shared.byId) == 'table' and
+      type(shared.find) == 'function' and type(shared.assignment) == 'function', 'Invalid Equipment rules')
+    local factory = module(sideModule, equipmentResource, side .. '.lua')
+    assert(type(factory) == 'function', 'Invalid Equipment provider')
+    configure(factory)
+    return shared
+  end)
+
+  if not ok then
+    print(('[Pokit] Equipment unavailable: %s'):format(rules))
+    rules = nil
+  end
+  if not rules then configure(nil) end
+  environment.StorageEquipmentRules = rules
+  activeProviders.equipment = rules and equipmentResource or false
+  return rules ~= nil
+end
+
+local function publishEquipmentStatus()
+  equipmentRevision = equipmentRevision + 1
+  GlobalState[equipmentStateKey] = { revision = equipmentRevision, enabled = activeProviders.equipment == equipmentResource }
 end
 
 local function initializeInventory()
   local bootstrap = not isServer and GlobalState[bootstrapKey]
-  local selected = bootstrap and bootstrap.providers or readSelection()
-  local publishSelection = isServer and not selected
-  local storageSelectionChanged = false
-  if publishSelection then selected = {} end
+  local selected = isServer and {} or bootstrap and bootstrap.providers or readSelection()
 
   -- On client resource startup, wait for the server's replicated selection.
   local started = not selected and GetGameTimer()
@@ -173,22 +331,17 @@ local function initializeInventory()
   if isServer then
     for _, storage in ipairs(storageResources) do
       local kind, name = table.unpack(storage)
-      if publishSelection or selected[kind] == name then
-        local active = (kind ~= 'equipment' or selected.window == windowResource) and startStorage(name) or false
-        if selected[kind] ~= active then storageSelectionChanged = true end
-        selected[kind] = active
-      end
+      local available = GetResourceState(name) == 'started' and (kind ~= 'equipment' or selected.window == windowResource)
+      selected[kind] = available and name or false
     end
-    if selected.inventory == gridResource and not selected.grid then
-      selected.inventory = 'ox_inventory'
-    end
+    selected.akimbo = GetResourceState(akimboResource) == 'started' and akimboResource or false
   end
 
   for i = 1, #providerNames do
     local name = providerNames[i]
     local folder = ('modules/%s/'):format(name)
     local markerPath = folder .. 'provider.lua'
-    if publishSelection then
+    if isServer then
       local marker = LoadResourceFile(resource, markerPath)
       if marker and run(markerPath, marker) ~= true then
         error(('Invalid provider marker %s, expected return true'):format(markerPath), 0)
@@ -239,51 +392,82 @@ local function initializeInventory()
   if selected.weapon == weaponResource then
     handlers['pockit.magazines.config'] = { owner = weaponResource, path = 'config/magazines.lua' }
     handlers['pockit.magazines.shared'] = { owner = weaponResource, path = 'modules/magazines/shared.lua' }
+    environment.AimrkMagazines = environment.require('pockit.magazines.shared')
+    environment.PockitMagazines = environment.AimrkMagazines
     local side = isServer and 'server' or 'client'
     handlers['pockit.magazines.' .. side] = { owner = weaponResource, path = 'modules/magazines/' .. side .. '.lua' }
-    environment.PockitMagazines = environment.require('pockit.magazines.shared')
-  end
-
-  if selected.inventory == gridResource then
-    environment.StorageWeaponConfig = snapshot.weaponStorage
-    module('pockit.grid.config', gridResource, 'config.lua')
-    environment.StorageWeaponRules = module('pockit.grid.rules', gridResource, 'rules.lua')
-    if isServer then
-      environment.StorageGrid = module('pockit.grid.server', gridResource, 'server.lua')
+    if not isServer then
+      handlers['pockit.magazines.animation'] = { owner = weaponResource, path = 'modules/magazines/animation.lua' }
+      handlers['pockit.magazines.overlay'] = { owner = weaponResource, path = 'modules/magazines/overlay.lua' }
+      environment.AimrkReloadOverlay = environment.require('pockit.magazines.overlay')
+      environment.AimrkReloadAnimation = environment.require('pockit.magazines.animation')
     end
   end
 
-  if selected.equipment == equipmentResource then
-    module('modules.equipment.config', equipmentResource, 'config.lua')
-    module('modules.equipment.shared', equipmentResource, 'shared.lua')
+  if selected.akimbo == akimboResource then
     local side = isServer and 'server' or 'client'
-    environment.StorageEquipment = module('modules.equipment.' .. side, equipmentResource, side .. '.lua')
+    handlers['aimrk.akimbo.config'] = { owner = akimboResource, path = 'config.lua' }
+    handlers['aimrk.akimbo.' .. side] = { owner = akimboResource, path = side .. '.lua' }
+    environment.AimrkAkimbo = environment.require('aimrk.akimbo.' .. side)
   end
+
+  environment.StorageWeaponConfig = snapshot.weaponStorage
 
   if isServer then
     environment.StorageWindowEnabled = selected.window == windowResource
   else
+    selected.window = GetResourceState(windowResource) == 'started' and windowResource or false
     environment.StorageUiModules = {
       grid = selected.inventory == gridResource and gridResource or nil,
-      equipment = selected.equipment == equipmentResource and equipmentResource or nil,
       window = selected.window == windowResource and windowResource or nil,
     }
   end
 
   activeProviders = selected
-  -- Preserve the selection for the server session. Share any fallback after a Core restart.
-  if publishSelection or storageSelectionChanged then SetConvarReplicated(providerConvar, json.encode(selected)) end
+  -- Publish the engine selection for the client bootstrap.
+  if isServer then SetConvarReplicated(providerConvar, json.encode(selected)) end
   TriggerEvent('ptech_pokit_core:inventoryDefinitionsReady')
 
   local initPath = legacyPrefix .. 'init.lua'
   run(initPath, assert(LoadResourceFile(resource, initPath), 'Missing ox_inventory engine'))
+  if not isServer then
+    bootstrap = GlobalState[bootstrapKey] or bootstrap
+    bootGridWeights = bootstrap and bootstrap.gridWeights or {}
+  end
+  local currentGrid = not isServer and GlobalState[gridStateKey]
+  local wantGrid = selected.inventory == gridResource
+  if currentGrid then
+    wantGrid = selected.inventory ~= 'pockit' and currentGrid.enabled and GetResourceState(gridResource) == 'started'
+    gridRevision = currentGrid.revision
+  end
+  local gridEnabled = configureGrid(wantGrid == true, true)
+  setGridStatus(gridEnabled)
+
+  local wantEquipment = selected.equipment == equipmentResource
+  local currentEquipment = not isServer and GlobalState[equipmentStateKey]
+  if currentEquipment then
+    wantEquipment = currentEquipment.enabled
+    equipmentRevision = currentEquipment.revision
+  end
+  if not isServer then
+    wantEquipment = wantEquipment and selected.window == windowResource and GetResourceState(equipmentResource) == 'started'
+  end
+
+  local equipmentEnabled = configureEquipment(wantEquipment)
+  if not isServer then
+    environment.StorageUiModules.grid = gridEnabled and gridResource or nil
+    environment.StorageUiModules.equipment = equipmentEnabled and equipmentResource or nil
+  end
   inventoryBooted = true
   if isServer then
+    SetConvarReplicated(providerConvar, json.encode(selected))
     local function publishDefinitions()
-      GlobalState[bootstrapKey] = { providers = selected, definitions = clientSnapshot }
+      GlobalState[bootstrapKey] = { providers = selected, definitions = clientSnapshot, gridWeights = bootGridWeights }
     end
 
     publishDefinitions()
+    publishGridStatus()
+    publishEquipmentStatus()
 
     RegisterCommand('pokit_reload_items', function()
       if not environment.shared.ready then
@@ -323,6 +507,125 @@ local function initializeInventory()
     end)
     applyDefinitions(GlobalState[bootstrapKey])
   end
+end
+
+if isServer then
+  local function updateWindow(name, enabled)
+    if name ~= windowResource then return end
+    environment.StorageWindowEnabled = enabled
+    activeProviders.window = enabled and windowResource or false
+  end
+
+  AddEventHandler('onResourceStart', function(name) updateWindow(name, true) end)
+  AddEventHandler('onResourceStop', function(name) updateWindow(name, false) end)
+  local gridRefreshPending = false
+  local function queueGridRefresh(name)
+    if name ~= gridResource or gridRefreshPending then return end
+    gridRefreshPending = true
+    CreateThread(function()
+      Wait(250)
+      while not inventoryBooted or not environment.CanSwitchInventoryGrid() do Wait(100) end
+      gridRefreshPending = false
+      if activeProviders.inventory == 'pockit' then return end
+      local enabled = GetResourceState(gridResource) == 'started'
+      local wasEnabled = environment.StorageGrid ~= nil
+      if not enabled and not wasEnabled then return end
+
+      local applied = configureGrid(enabled)
+      if applied or wasEnabled then environment.CloseInventoriesForGridSwitch() end
+      setGridStatus(applied)
+      SetConvarReplicated(providerConvar, json.encode(activeProviders))
+      publishGridStatus()
+    end)
+  end
+
+  AddEventHandler('onResourceStart', queueGridRefresh)
+  AddEventHandler('onResourceStop', queueGridRefresh)
+
+  local equipmentRefreshPending, equipmentChanged = false, false
+  local function queueEquipmentRefresh(name)
+    if name ~= equipmentResource and name ~= windowResource then return end
+    if name == equipmentResource then equipmentChanged = true end
+    if equipmentRefreshPending then return end
+    equipmentRefreshPending = true
+
+    CreateThread(function()
+      Wait(250)
+      while not inventoryBooted or not environment.CanSwitchInventoryGrid() do Wait(100) end
+      local restart = equipmentChanged
+      equipmentRefreshPending, equipmentChanged = false, false
+      local enabled = GetResourceState(equipmentResource) == 'started' and GetResourceState(windowResource) == 'started'
+      local wasEnabled = activeProviders.equipment == equipmentResource
+      if enabled == wasEnabled and (not enabled or not restart) then return end
+
+      local applied = configureEquipment(enabled)
+      if applied or wasEnabled then environment.CloseInventoriesForGridSwitch() end
+      SetConvarReplicated(providerConvar, json.encode(activeProviders))
+      publishEquipmentStatus()
+    end)
+  end
+
+  AddEventHandler('onResourceStart', queueEquipmentRefresh)
+  AddEventHandler('onResourceStop', queueEquipmentRefresh)
+else
+  local refreshPending = false
+  local refreshWindow, refreshGrid, refreshEquipment
+
+  local function queueUiRefresh(name)
+    if name == windowResource then refreshWindow = true
+    elseif name == gridResource then refreshGrid = true
+    elseif name == equipmentResource then refreshEquipment = true
+    else return end
+    if refreshPending then return end
+    refreshPending = true
+
+    CreateThread(function()
+      -- Let a stop/start pair settle before changing the UI, and finish any open inventory first.
+      Wait(250)
+      while not inventoryBooted or not environment.client.canReloadInventoryUi() do Wait(100) end
+
+      local modules = environment.StorageUiModules
+      local reload = false
+      if refreshWindow then
+        local enabled = GetResourceState(windowResource) == 'started'
+        reload = enabled or modules.window ~= nil
+        activeProviders.window = enabled and windowResource or false
+        modules.window = enabled and windowResource or nil
+        environment.client.setStorageWindowEnabled(enabled)
+      end
+      if refreshGrid and activeProviders.inventory ~= 'pockit' then
+        local state = GlobalState[gridStateKey]
+        local enabled = state and state.enabled and GetResourceState(gridResource) == 'started' or false
+        if enabled ~= (modules.grid ~= nil) or (enabled and state.revision ~= gridRevision) then
+          local applied = configureGrid(enabled)
+          reload = reload or applied or modules.grid ~= nil
+          modules.grid = applied and gridResource or nil
+          setGridStatus(applied)
+          if state then gridRevision = state.revision end
+        end
+      end
+      if refreshWindow or refreshEquipment then
+        local state = GlobalState[equipmentStateKey]
+        local enabled = state and state.enabled and modules.window == windowResource and
+          GetResourceState(equipmentResource) == 'started' or false
+        if enabled ~= (modules.equipment ~= nil) or (enabled and state.revision ~= equipmentRevision) then
+          local applied = configureEquipment(enabled)
+          reload = reload or applied or modules.equipment ~= nil
+          modules.equipment = applied and equipmentResource or nil
+          if state then equipmentRevision = state.revision end
+        end
+      end
+      refreshPending, refreshWindow, refreshGrid, refreshEquipment = false, false, false, false
+      if not reload then return end
+
+      reloadInventoryUi()
+    end)
+  end
+
+  AddEventHandler('onClientResourceStart', queueUiRefresh)
+  AddEventHandler('onClientResourceStop', queueUiRefresh)
+  AddStateBagChangeHandler(gridStateKey, 'global', function() queueUiRefresh(gridResource) end)
+  AddStateBagChangeHandler(equipmentStateKey, 'global', function() queueUiRefresh(equipmentResource) end)
 end
 
 runtimeExports('GetInventoryProviders', function() return activeProviders end)

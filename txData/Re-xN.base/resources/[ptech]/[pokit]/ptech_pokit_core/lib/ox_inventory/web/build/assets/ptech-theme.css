@@ -1,0 +1,63 @@
+html[data-ptech-themed],
+html[data-ptech-themed] #root .inventory-wrapper {
+  --pokit-theme-border: var(--ptech-theme-border);
+  --pokit-theme-control-hover: var(--ptech-theme-surface);
+  --pokit-theme-focus: var(--ptech-theme-accent);
+  --pokit-theme-menu: var(--ptech-theme-background);
+  --pokit-theme-menu-hover: var(--ptech-theme-surface);
+  --pokit-theme-slot: var(--ptech-theme-panel);
+  --pokit-theme-text: var(--ptech-theme-muted);
+  --pokit-theme-text-strong: var(--ptech-theme-text);
+}
+
+html[data-ptech-themed] #root .inventory-wrapper .pokit-grid-space {
+  border-radius: min(8px, var(--ptech-theme-radius));
+}
+
+[data-ptech-themed] .inventory-wrapper > :is(.pockit-equipment, .pokit-window-library) {
+  background: var(--ptech-theme-panel);
+  border-radius: var(--ptech-theme-radius);
+}
+
+[data-ptech-themed] .pokit-grid-item-name { color: var(--ptech-theme-muted); }
+[data-ptech-themed] .pokit-grid-hitbox:hover .pokit-grid-item-name { color: var(--ptech-theme-text); }
+
+[data-ptech-themed] .inventory-grid-header-wrapper,
+[data-ptech-themed] .inventory-slot,
+[data-ptech-themed] .hotbar-item-slot,
+[data-ptech-themed] .item-notification-item-box,
+[data-ptech-themed] .context-menu-list,
+[data-ptech-themed] .tooltip-wrapper,
+[data-ptech-themed] .inventory-control .inventory-control-button,
+[data-ptech-themed] .inventory-control .inventory-control-input {
+  color: var(--ptech-theme-text);
+}
+
+[data-ptech-themed] .inventory-slot:not(.pokit-grid-item-content),
+[data-ptech-themed] .hotbar-item-slot,
+[data-ptech-themed] .item-notification-item-box,
+[data-ptech-themed] .context-menu-list,
+[data-ptech-themed] .tooltip-wrapper,
+[data-ptech-themed] .inventory-control .inventory-control-button {
+  background-color: var(--ptech-theme-panel);
+  border-color: var(--ptech-theme-border);
+  border-radius: min(8px, var(--ptech-theme-radius));
+}
+
+[data-ptech-themed] .inventory-slot-label-box,
+[data-ptech-themed] .inventory-slot-number,
+[data-ptech-themed] .inventory-control .inventory-control-input {
+  color: var(--ptech-theme-text);
+  background-color: var(--ptech-theme-surface);
+  border-color: var(--ptech-theme-border);
+}
+
+[data-ptech-themed] .context-menu-item:hover,
+[data-ptech-themed] .inventory-control .inventory-control-button:hover {
+  background-color: var(--ptech-theme-surface);
+  color: var(--ptech-theme-accent);
+}
+
+[data-ptech-themed] :is(.context-menu-list, .tooltip-wrapper) {
+  border-radius: var(--ptech-theme-radius);
+}

@@ -18,7 +18,7 @@ return function(Inventory, Items, GetLocks)
   end
 
   exports('SetInventoryWeaponComponent', function(source, slot, serial, componentName, attach)
-    if GetInvokingResource() ~= 'ptech_pokit_weapon_custom' or type(attach) ~= 'boolean' then return false end
+    if GetInvokingResource() ~= 'ptech_aimrk_custom' or type(attach) ~= 'boolean' then return false end
 
     local inv = Inventory(source)
     if not inv or not inv.player or inv.usingItem or inv.pockitUsingPouch then return false, 'busy' end

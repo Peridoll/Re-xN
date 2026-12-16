@@ -20,9 +20,14 @@ exports('DisablePersistence', DisablePersistence)
 
 if not enable then return end
 
-assert(lib.checkDependency('qbx_vehicles', '1.4.1', true))
+local torviaResource = 'ptech_torvia_core'
+local minimumVehicleStoreVersion = '1.4.1'
 
 local function getVehicleId(vehicle)
+    -- The vehicle store starts after qbx_core because it uses qbx_core's hooks.
+    local resource = GetResourceState(torviaResource) == 'started' and torviaResource or 'qbx_vehicles'
+    if GetResourceState(resource) ~= 'started' or not lib.checkDependency(resource, minimumVehicleStoreVersion) then return end
+
     return Entity(vehicle).state.vehicleid or exports.qbx_vehicles:GetVehicleIdByPlate(GetVehicleNumberPlateText(vehicle))
 end
 
@@ -232,7 +237,8 @@ lib.callback.register('qbx_core:server:getVehiclesToSpawn', function()
 end)
 
 AddEventHandler('onResourceStart', function(resourceName)
-    if resourceName ~= 'qbx_vehicles' and resourceName ~= 'ptech_motive_core' then return end
+    if resourceName ~= 'qbx_vehicles' and resourceName ~= torviaResource then return end
+    if not lib.checkDependency(resourceName, minimumVehicleStoreVersion, true) then return end
 
     local vehicles = exports.qbx_vehicles:GetPlayerVehicles({ states = 0 })
     if not vehicles then return end

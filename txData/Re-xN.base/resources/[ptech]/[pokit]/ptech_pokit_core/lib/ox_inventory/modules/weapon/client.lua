@@ -3,6 +3,7 @@ if not lib then return end
 local Weapon = {}
 local Items = require 'modules.items.client'
 local Utils = require 'modules.utils.client'
+local Magazines = PockitMagazines and require 'pockit.magazines.client'
 
 -- generic group animation data
 local anims = {}
@@ -49,13 +50,16 @@ function Weapon.Equip(item, data, noWeaponAnim)
 
 	if item.metadata.tint then SetPedWeaponTintIndex(playerPed, data.hash, item.metadata.tint) end
 
+	local magazine = Magazines and item.metadata.pockitMagazine
 	if item.metadata.components then
 		for i = 1, #item.metadata.components do
-			local components = Items[item.metadata.components[i]].client.component
-			for v=1, #components do
-				local component = components[v]
-				if DoesWeaponTakeWeaponComponent(data.hash, component) then
-					if not HasPedGotWeaponComponent(playerPed, data.hash, component) then
+			local name = item.metadata.components[i]
+			if not (magazine and Magazines.isLegacyClip(name)) then
+				local components = Items[name].client.component
+				for v = 1, #components do
+					local component = components[v]
+					if DoesWeaponTakeWeaponComponent(data.hash, component) and
+						not HasPedGotWeaponComponent(playerPed, data.hash, component) then
 						GiveWeaponComponentToPed(playerPed, data.hash, component)
 					end
 				end
@@ -63,7 +67,9 @@ function Weapon.Equip(item, data, noWeaponAnim)
 		end
 	end
 
-	if item.metadata.specialAmmo then
+	if magazine then
+		Magazines.applyClip(item)
+	elseif item.metadata.specialAmmo then
 		local clipComponentKey = ('%s_CLIP'):format(data.model:gsub('WEAPON_', 'COMPONENT_'))
 		local specialClip = ('%s_%s'):format(clipComponentKey, item.metadata.specialAmmo:upper())
 
@@ -77,7 +83,7 @@ function Weapon.Equip(item, data, noWeaponAnim)
 	SetCurrentPedWeapon(playerPed, data.hash, true)
 	SetPedCurrentWeaponVisible(playerPed, true, false, false, false)
 	SetWeaponsNoAutoswap(true)
-	if PockitMagazines then SetWeaponsNoAutoreload(item.metadata.pockitMagazine ~= nil) end
+	if Magazines then SetWeaponsNoAutoreload(Magazines.supports(data.name)) end
 	SetPedAmmo(playerPed, data.hash, ammo)
 	SetTimeout(0, function() RefillAmmoInstantly(playerPed) end)
 
@@ -100,8 +106,10 @@ function Weapon.Disarm(currentWeapon, noAnim)
 		local magazine = PockitMagazines and currentWeapon.metadata.pockitMagazine
 		if currentWeapon.ammo and not currentWeapon.throwable and not currentWeapon.pockitReloading
 			and GetSelectedPedWeapon(cache.ped) == currentWeapon.hash then
+			local revision = magazine and magazine.revision
+			if currentWeapon.pockitReloadPending ~= nil then revision = currentWeapon.pockitReloadPending or nil end
 			TriggerServerEvent('ox_inventory:updateWeapon', 'ammo',
-				GetAmmoInPedWeapon(cache.ped, currentWeapon.hash), false, nil, magazine and magazine.revision)
+				GetAmmoInPedWeapon(cache.ped, currentWeapon.hash), false, nil, revision)
 		end
 		currentWeapon.timer = nil
 

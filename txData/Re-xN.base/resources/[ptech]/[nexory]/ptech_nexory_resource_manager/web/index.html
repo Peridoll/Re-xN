@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resource Manager</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ptech-ui.css">
+  <script src="ptech-theme.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="manager" class="planner-frame" tabindex="-1" hidden>
+    <h1 class="planner-logo">
+      <img class="planner-logo-mark" src="assets/resource-manager-logo.webp" alt="Resource Manager" width="480" height="322">
+    </h1>
+    <aside class="directories" aria-label="フォルダ">
+      <nav id="folder-tree" aria-label="リソースフォルダ"></nav>
+    </aside>
+    <div class="planner" data-ptech-ui="panel">
+      <header class="toolbar" data-ptech-ui="divider">
+        <div class="header-actions">
+          <button id="refresh" class="icon-button" data-ptech-ui="control" type="button" aria-label="更新">
+            <span class="toolbar-icon refresh-icon" aria-hidden="true"></span>
+          </button>
+          <button id="shortcut-button" class="icon-button" data-ptech-ui="control" type="button" aria-label="キー設定">
+            <span class="toolbar-icon settings-icon" aria-hidden="true">⚙︎</span>
+          </button>
+          <button id="close" class="icon-button" data-ptech-ui="control" type="button" aria-label="閉じる">
+            <span class="toolbar-icon close-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+      <div id="resource-browser" class="browser">
+        <div class="location-bar" data-ptech-ui="divider">
+          <nav id="breadcrumbs" aria-label="現在のフォルダ"></nav>
+          <input id="search" type="search" data-ptech-ui="control" aria-label="リソースを検索"
+            placeholder="全リソースを検索" autocomplete="off" spellcheck="false">
+        </div>
+        <section class="directory-contents" aria-label="フォルダの内容">
+          <p id="startup-notice" role="alert" hidden>startup.json が外部で変更されました。右上の「更新」を押して、最新の自動起動設定を読み込んでください。</p>
+          <p id="boot-error" role="alert" hidden></p>
+          <div id="list-scroll" tabindex="0" aria-label="リソース一覧">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">名前</th>
+                  <th scope="col">稼働状況</th>
+                </tr>
+              </thead>
+              <tbody id="folder-rows"></tbody>
+              <tbody id="resource-rows"></tbody>
+            </table>
+            <p id="empty" data-ptech-ui="muted" hidden></p>
+          </div>
+        </section>
+        <div class="detail-page">
+          <p id="detail-placeholder" hidden>表示できるリソースがありません。</p>
+          <aside id="resource-detail" class="resource-detail" aria-labelledby="detail-name" hidden>
+            <header class="detail-header" data-ptech-ui="divider">
+              <h2 id="detail-name" tabindex="-1"></h2>
+            </header>
+            <div class="detail-body">
+              <div id="detail-actions" class="resource-actions" role="group" aria-label="リソース操作"></div>
+              <div class="note-stack">
+                <span class="note-tape" aria-hidden="true"></span>
+                <p id="detail-description" class="note-sheet"></p>
+                <button id="detail-edit" class="icon-button note-edit" data-ptech-ui="control" type="button" aria-label="ノートを編集" hidden>
+                  <span class="toolbar-icon note-wrench" aria-hidden="true"></span>
+                </button>
+                <form id="detail-form" hidden>
+                  <textarea id="detail-input" class="note-sheet" aria-label="リソースの説明" rows="10" maxlength="2000" required></textarea>
+                  <div class="dialog-actions">
+                    <button id="detail-cancel" type="button" data-ptech-ui="control">キャンセル</button>
+                    <button id="detail-save" class="primary" type="submit" data-ptech-ui="control">保存</button>
+                  </div>
+                </form>
+              </div>
+              <p id="detail-status" role="status"></p>
+              <button id="detail-reload" type="button" data-ptech-ui="control" hidden>再読込</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <section id="command-page" class="browser command-page" aria-label="コマンド" hidden>
+        <header class="location-bar command-location" data-ptech-ui="divider">
+          <button id="command-back" class="icon-button pencil-button" type="button" data-ptech-ui="control" aria-label="リソース一覧に戻る">
+            <span class="toolbar-icon page-arrow" aria-hidden="true"></span>
+          </button>
+          <h2 id="command-resource" tabindex="-1"></h2>
+          <button id="command-scope" type="button" data-ptech-ui="control">全コマンド</button>
+          <input id="command-search" type="search" aria-label="コマンドか登録元を検索"
+            placeholder="コマンド・登録元を検索" autocomplete="off" spellcheck="false" data-ptech-ui="control" hidden>
+        </header>
+        <nav class="directory-contents command-list-page" aria-label="コマンド一覧">
+          <p id="command-list-status" role="status"></p>
+          <ul id="command-list"></ul>
+        </nav>
+        <div class="detail-page">
+          <aside id="command-detail" class="resource-detail" aria-labelledby="command-name" hidden>
+            <header class="detail-header" data-ptech-ui="divider">
+              <h2 id="command-name"></h2>
+            </header>
+            <div class="detail-body">
+              <form id="command-form">
+                <button id="command-play" class="icon-button pencil-button" type="submit" data-ptech-ui="control" aria-label="コマンドを実行">
+                  <span class="play-icon" aria-hidden="true"></span>
+                </button>
+                <div id="command-entry" hidden>
+                  <span id="command-prefix" aria-hidden="true"></span>
+                  <input id="command-arguments" aria-label="コマンドの引数" type="text" maxlength="250" autocomplete="off" spellcheck="false">
+                </div>
+              </form>
+              <p id="command-feedback" role="status"></p>
+              <div class="note-stack">
+                <span class="note-tape" aria-hidden="true"></span>
+                <div class="note-sheet">
+                  <p id="command-description"></p>
+                  <dl id="command-parameters" hidden></dl>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <footer data-ptech-ui="divider">
+        <span id="status" role="status"></span>
+        <span id="count" data-ptech-ui="muted"></span>
+      </footer>
+    </div>
+    <div id="page-controls" role="group" aria-label="フォルダ移動">
+      <button id="back" class="icon-button" type="button" data-ptech-ui="control" aria-label="戻る">
+        <span class="toolbar-icon page-arrow" aria-hidden="true"></span>
+      </button>
+      <button id="up" class="icon-button" type="button" data-ptech-ui="control" aria-label="親フォルダ">
+        <span class="toolbar-icon refresh-icon" aria-hidden="true"></span>
+      </button>
+      <button id="forward" class="icon-button" type="button" data-ptech-ui="control" aria-label="進む">
+        <span class="toolbar-icon page-arrow" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="planner-opening" aria-hidden="true">
+      <span class="planner-cover"><span class="planner-cover-front"></span></span>
+    </div>
+    <div id="context-menu" role="menu" tabindex="-1" hidden>
+      <button id="context-option" type="button" role="menuitem" data-ptech-ui="control"></button>
+    </div>
+
+    <dialog id="folder-name-dialog" data-ptech-ui="panel" aria-labelledby="folder-name-title">
+      <form id="folder-name-form">
+        <h2 id="folder-name-title">フォルダの表示名</h2>
+        <input id="folder-name-input" type="text" aria-label="フォルダの表示名" data-ptech-ui="control"
+          maxlength="64" autocomplete="off" autofocus>
+        <div class="dialog-actions">
+          <button id="folder-name-reset" type="button" data-ptech-ui="control">元の名前に戻す</button>
+          <button id="folder-name-cancel" type="button" data-ptech-ui="control">キャンセル</button>
+          <button class="primary" type="submit" data-ptech-ui="control">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm" data-ptech-ui="panel" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <h2 id="confirm-title"></h2>
+        <div id="confirm-plan"></div>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" data-ptech-ui="control" autofocus>キャンセル</button>
+          <button id="confirm-submit" class="primary" type="submit" value="confirm" data-ptech-ui="control"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="shortcut-settings" data-ptech-ui="panel" aria-labelledby="shortcut-title">
+      <form id="shortcut-form">
+        <h2 id="shortcut-title">クイックアクセスキー</h2>
+        <div class="shortcut-binding">
+          <button id="shortcut-key" type="button" data-ptech-ui="control" aria-label="キーを入力">キーを入力</button>
+          <button id="shortcut-clear" type="button" data-ptech-ui="control">解除</button>
+        </div>
+        <p id="shortcut-hint" data-ptech-ui="muted" role="status"></p>
+        <p id="shortcut-error" class="error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="shortcut-cancel" type="button" data-ptech-ui="control">キャンセル</button>
+          <button id="shortcut-save" class="primary" type="submit" data-ptech-ui="control">保存</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <div id="shortcut-preview" class="planner-frame" aria-hidden="true" hidden>
+    <div class="planner-opening">
+      <span class="planner-cover"><span class="planner-cover-front"></span></span>
+    </div>
+  </div>
+</body>
+</html>

@@ -59,4 +59,16 @@ setContainerProperties('pizzabox', {
 	whitelist = { 'pizza' }
 })
 
+local items = require 'modules.items.shared'
+local pouchAmmo = {}
+for name, item in pairs(items) do
+	if item.ammo then pouchAmmo[name] = true end
+end
+
+setContainerProperties('pokit_magazine_pouch', {
+	slots = 4,
+	maxWeight = 1500,
+	whitelist = pouchAmmo
+})
+
 return containers

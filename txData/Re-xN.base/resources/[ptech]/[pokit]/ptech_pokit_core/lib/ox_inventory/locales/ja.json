@@ -1,4 +1,5 @@
 {
+  "pockit_weapon_equip_hand": "武器を左右どちらかの手枠に装備してください。",
   "pockit_unequip_first": "先に装備を外してください。",
   "pockit_equip_failed": "この装備欄にセットできませんでした。",
   "ui_use": "使用",

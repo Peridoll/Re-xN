@@ -1,0 +1,55 @@
+local light = 'at_suppressor_light'
+local heavy = 'at_suppressor_heavy'
+local flashlight = 'at_flashlight'
+
+WeaponCustom = {
+  command = 'weaponcustom',
+  parts = {
+    [light] = { label = 'サプレッサー', image = 'at_suppressor.png' },
+    [heavy] = { label = 'タクティカルサプレッサー', image = 'at_suppressor.png' },
+    [flashlight] = { label = 'ウェポンライト', image = 'at_flashlight.png' },
+  },
+  -- Stock GTA V compatibility. The part items supply the native component hashes.
+  -- https://docs.fivem.net/docs/game-references/weapon-models/
+  weapons = {
+    WEAPON_ADVANCEDRIFLE = { heavy },
+    WEAPON_APPISTOL = { light, flashlight },
+    WEAPON_ASSAULTRIFLE = { heavy },
+    WEAPON_ASSAULTRIFLE_MK2 = { heavy },
+    WEAPON_ASSAULTSHOTGUN = { heavy },
+    WEAPON_ASSAULTSMG = { heavy },
+    WEAPON_BATTLERIFLE = { heavy },
+    WEAPON_BULLPUPRIFLE = { heavy },
+    WEAPON_BULLPUPRIFLE_MK2 = { heavy },
+    WEAPON_BULLPUPSHOTGUN = { heavy },
+    WEAPON_CARBINERIFLE = { heavy, flashlight },
+    WEAPON_CARBINERIFLE_MK2 = { heavy },
+    WEAPON_CERAMICPISTOL = { light },
+    WEAPON_COMBATPISTOL = { light },
+    WEAPON_COMBATSHOTGUN = { heavy },
+    WEAPON_HEAVYPISTOL = { light },
+    WEAPON_HEAVYRIFLE = { heavy },
+    WEAPON_HEAVYSHOTGUN = { heavy },
+    WEAPON_HEAVYSNIPER_MK2 = { heavy },
+    WEAPON_MACHINEPISTOL = { light },
+    WEAPON_MARKSMANRIFLE = { heavy },
+    WEAPON_MARKSMANRIFLE_MK2 = { heavy },
+    WEAPON_MICROSMG = { heavy },
+    WEAPON_MILITARYRIFLE = { heavy },
+    WEAPON_PISTOL = { light },
+    WEAPON_PISTOL50 = { heavy },
+    WEAPON_PISTOL_MK2 = { light },
+    WEAPON_PISTOLXM3 = { light },
+    WEAPON_PUMPSHOTGUN = { heavy },
+    WEAPON_PUMPSHOTGUN_MK2 = { heavy },
+    WEAPON_SMG = { light },
+    WEAPON_SMG_MK2 = { light },
+    WEAPON_SNIPERRIFLE = { heavy },
+    WEAPON_SNSPISTOL_MK2 = { light },
+    WEAPON_SPECIALCARBINE = { heavy },
+    WEAPON_SPECIALCARBINE_MK2 = { heavy },
+    WEAPON_TACTICALRIFLE = { heavy },
+    WEAPON_TECPISTOL = { heavy },
+    WEAPON_VINTAGEPISTOL = { light },
+  },
+}

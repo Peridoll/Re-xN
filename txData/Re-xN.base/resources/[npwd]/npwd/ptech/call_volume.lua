@@ -4,8 +4,8 @@ RegisterNUICallback('ptechGetCallVolume', function(_, cb)
     return
   end
   local saved
-  if GetResourceState('ptech_soundmixer') == 'started' then
-    saved = exports.ptech_soundmixer:getSavedVoiceVolume('call')
+  if GetResourceState('ptech_nexory_soundmixer') == 'started' then
+    saved = exports.ptech_nexory_soundmixer:getSavedVoiceVolume('call')
   end
   cb({
     value = exports['pma-voice']:getCallVolume(),

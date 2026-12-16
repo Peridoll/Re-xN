@@ -65,6 +65,17 @@ end
 ---@param slots updateSlot[]
 ---@param syncOwner? boolean
 function OxInventory:syncSlotsWithClients(slots, syncOwner)
+  if self.player and StorageEquipmentRules then
+    local cleared = StorageEquipmentRules.clearUnavailableSlots(self.owner, self.items)
+    if #cleared > 0 then
+      slots = table.clone(slots)
+      for _, entry in ipairs(cleared) do
+        slots[#slots + 1] = { item = entry, inventory = self.id }
+      end
+      self.changed = true
+    end
+  end
+
 	for playerId in pairs(self.openedBy) do
 		if self.id ~= playerId then
             local target = Inventories[playerId]
@@ -322,6 +333,16 @@ end
 
 exports('GetContainerFromSlot', Inventory.GetContainerFromSlot)
 
+function CanSwitchInventoryGrid()
+  return not Inventory.Lock and not InventoryHasActiveLocks()
+end
+
+function CloseInventoriesForGridSwitch()
+  for _, inventory in pairs(Inventories) do
+    if inventory.player and inventory.open then inventory:closeInventory() end
+  end
+end
+
 ---@param inv? inventory
 ---@param ignoreId? number|false
 function Inventory.CloseAll(inv, ignoreId)
@@ -419,9 +440,9 @@ end
 
 local Items = require 'modules.items.server'
 
--- Keep the old dirty-money slot reserved while existing characters are migrated.
-local oldDirtySlot = -2
-local walletSlots = { [-1] = 'money', [oldDirtySlot] = 'black_money' }
+local cashWalletSlot = -1
+local dirtyWalletSlot = -2
+local walletSlots = { [cashWalletSlot] = 'money', [dirtyWalletSlot] = 'black_money' }
 Inventory.WalletSlots = walletSlots
 
 local function isContainerItem(item, metadata)
@@ -920,6 +941,7 @@ function Inventory.Load(id, invType, owner)
 		local ostime = os.time()
 
 		for _, v in pairs(result) do
+			if Items.ConvertLegacyMagazine(v) then migrated = true end
 			local item = Items(v.name)
 			if item then
 				local metadata, converted = Items.CheckMetadata(v.metadata or {}, item, v.name, ostime)
@@ -1823,44 +1845,44 @@ end
 
 local GetLocks = require 'modules.locks'
 
-function Inventory.MoveLegacyDirtyMoney(inv)
-  local dirty = inv.items[oldDirtySlot]
-  if not dirty or dirty.name ~= 'black_money' then return end
+local function restoreWalletSlot(inv, slot)
+  local balance = inv.items[slot]
+  if not balance or balance.name ~= walletSlots[slot] then return end
 
-  local item = Items(dirty.name)
+  local item = Items(balance.name)
   if not item then return false end
   local plan
   if StorageGrid then
-    plan = StorageGrid.planAdd(inv, item, dirty.count, dirty.metadata or {}, nil, Items,
+    plan = StorageGrid.planAdd(inv, item, balance.count, balance.metadata or {}, nil, Items,
       function(metadata, count) return metadata, count end)
   else
     local empty
     for slot = 1, inv.slots do
       local entry = inv.items[slot]
-      if entry and entry.name == dirty.name and entry.stack and table.matches(entry.metadata, dirty.metadata) then
-        plan = { { slot = slot, count = dirty.count, metadata = dirty.metadata } }
+      if entry and entry.name == balance.name and entry.stack and table.matches(entry.metadata, balance.metadata) then
+        plan = { { slot = slot, count = balance.count, metadata = balance.metadata } }
         break
       elseif not entry and not empty then
         empty = slot
       end
     end
-    if not plan and empty then plan = { { slot = empty, count = dirty.count, metadata = dirty.metadata } } end
+    if not plan and empty then plan = { { slot = empty, count = balance.count, metadata = balance.metadata } } end
   end
   if not plan then return false end
 
-  local ids = { ('inventory-%s:slot-%s'):format(inv.id, oldDirtySlot) }
+  local ids = { ('inventory-%s:slot-%s'):format(inv.id, slot) }
   for _, destination in ipairs(plan) do
     ids[#ids + 1] = ('inventory-%s:slot-%s'):format(inv.id, destination.slot)
   end
   local locks <close> = GetLocks(ids)
   if not locks then return false end
 
-  local updates = { { item = { slot = oldDirtySlot }, inventory = inv.id } }
-  inv.items[oldDirtySlot] = nil
-  inv.weight -= dirty.weight
+  local updates = { { item = { slot = slot }, inventory = inv.id } }
+  inv.items[slot] = nil
+  inv.weight -= balance.weight
   for _, destination in ipairs(plan) do
     local existing = inv.items[destination.slot]
-    local moved = table.clone(existing or dirty)
+    local moved = table.clone(existing or balance)
     moved.slot = destination.slot
     moved.count = destination.count + (existing and existing.count or 0)
     moved.metadata = destination.metadata
@@ -1871,6 +1893,17 @@ function Inventory.MoveLegacyDirtyMoney(inv)
   end
   inv.changed = true
   return updates
+end
+
+function Inventory.RestoreWalletItems(inv)
+  if StorageWindowEnabled then return nil, false end
+  local cash = restoreWalletSlot(inv, cashWalletSlot)
+  local dirty = restoreWalletSlot(inv, dirtyWalletSlot)
+  if cash and dirty then
+    for i = 1, #dirty do cash[#cash + 1] = dirty[i] end
+  end
+  local pending = inv.items[cashWalletSlot] ~= nil or inv.items[dirtyWalletSlot] ~= nil
+  return cash or dirty, pending
 end
 
 local function bulkSlotBlocked(player, inventory, slot)
@@ -1884,9 +1917,8 @@ end
 ---@param data SwapSlotData
 local function swapItems(source, data, bulk)
     if type(data) ~= 'table' or type(data.fromSlot) ~= 'number' or type(data.toSlot) ~= 'number' then return false end
-    if data.toSlot == oldDirtySlot then return false end
-
     local walletFrom, walletTo = walletSlots[data.fromSlot], walletSlots[data.toSlot]
+    if walletTo and not StorageWindowEnabled then return false end
     local walletCurrency = walletFrom or walletTo
     if walletCurrency and (walletFrom and (walletTo or data.fromType ~= 'player') or data.toType ~= 'player' or
         type(data.count) ~= 'number' or data.count < 1 or data.count % 1 ~= 0) then return false end
@@ -2029,9 +2061,12 @@ local function swapItems(source, data, bulk)
     end
 
     if Inventory.IsEquipped then
-      if Inventory.IsEquipped(fromInventory, fromData) and
-          (not sameInventory or data.toType == 'newdrop' or not toData and data.count < fromData.count) or
-          not sameInventory and Inventory.IsEquipped(toInventory, toData) then
+      local fromEquipment = Inventory.IsEquipped(fromInventory, fromData)
+      local toEquipment = Inventory.IsEquipped(toInventory, toData)
+      local rules = StorageEquipmentRules
+      if rules and (rules.reserves(fromEquipment) or rules.reserves(toEquipment)) or
+          fromEquipment and (not sameInventory or data.toType == 'newdrop' or not toData and data.count < fromData.count) or
+          not sameInventory and toEquipment then
         return false, 'pockit_unequip_first'
       end
     end
@@ -2459,7 +2494,7 @@ function Inventory.Return(source)
     inv.changed = true
     inv.weight = totalWeight
     inv.items = inventory
-    Inventory.MoveLegacyDirtyMoney(inv)
+    Inventory.RestoreWalletItems(inv)
 
     TriggerClientEvent('ox_inventory:inventoryReturned', source, { inventory, inv.weight })
 
@@ -2980,7 +3015,9 @@ local function updateWeapon(source, action, value, slot, specialAmmo, magazineRe
 			end
 
 			local magazine = PockitMagazines and weapon.metadata.pockitMagazine
-			if magazine and action == 'load' then return false end
+			local standardCapacity = AimrkMagazines and AimrkMagazines.standardCapacity(item.name, weapon.metadata, specialAmmo)
+			if action == 'load' and (PockitMagazines and PockitMagazines.supports(item.name) or
+        inventory.weapon ~= slot or vtype ~= 'number' or weapon.metadata.durability <= 0) then return false end
 			if action == 'ammo' and (inventory.weapon ~= slot or vtype ~= 'number' or not (value >= 0 and value < math.huge) or
 				magazine and (magazine.revision ~= magazineRevision or value % 1 ~= 0)) then return false end
 
@@ -2989,14 +3026,18 @@ local function updateWeapon(source, action, value, slot, specialAmmo, magazineRe
 			end
 
 			if action == 'load' and weapon.metadata.durability > 0 then
-				local ammo = Items(weapon.name).ammoname
+				local ammo = item.ammoname
+				if standardCapacity and (vtype ~= 'number' or value % 1 ~= 0 or value > standardCapacity or
+					value <= (weapon.metadata.ammo or 0)) then return false end
 				local diff = value - (weapon.metadata.ammo or 0)
 
 				if not Inventory.RemoveItem(inventory, ammo, diff, specialAmmo) then return end
 
+				local previousWeight = weapon.weight
 				weapon.metadata.ammo = value
 				weapon.metadata.specialAmmo = specialAmmo
 				weapon.weight = Inventory.SlotWeight(item, weapon)
+				if standardCapacity then inventory.weight += weapon.weight - previousWeight end
 			elseif action == 'throw' then
 				if not Inventory.RemoveItem(inventory, weapon.name, 1, weapon.metadata, weapon.slot) then return end
 			elseif action == 'component' then
@@ -3026,7 +3067,7 @@ local function updateWeapon(source, action, value, slot, specialAmmo, magazineRe
 					weapon.metadata.ammo = value
 					weapon.weight = Inventory.SlotWeight(item, weapon)
 					inventory.changed = true
-					if magazine then
+					if magazine or standardCapacity then
 						inventory.weight += weapon.weight - previousWeight
 					end
 				end
@@ -3219,17 +3260,49 @@ end
 
 exports('InspectInventory', Inventory.InspectInventory)
 
-if StorageEquipment then
-  StorageEquipment(Inventory, Items, GetLocks)
-elseif ExternalInventoryItems and ExternalInventoryItems.pokit_clothing then
-  require('modules.clothing.server')(Inventory, GetLocks)
+local equipment
+local clothing = require('modules.clothing.server')(Inventory, GetLocks)
+
+function ConfigureInventoryEquipment(factory)
+  local nextEquipment = factory and factory(Inventory, Items, GetLocks) or nil
+  if nextEquipment then
+    for _, name in ipairs({ 'isEquipped', 'getEquippedPouch', 'setClothing', 'setEquipment', 'readPouch' }) do
+      assert(type(nextEquipment[name]) == 'function', ('Missing Equipment function %s'):format(name))
+    end
+  end
+  equipment = nextEquipment
 end
 
+function Inventory.IsEquipped(inv, entry)
+  local provider = equipment or clothing
+  return provider.isEquipped(inv, entry)
+end
+
+function Inventory.GetEquippedPouch(inv, id)
+  if equipment then return equipment.getEquippedPouch(inv, id) end
+end
+
+exports('SetClothingEquipment', function(source, id, slot, remove)
+  if GetInvokingResource() ~= 'ptech_robelle_catalog' then return false end
+  local provider = equipment or clothing
+  return provider.setClothing(source, id, slot, remove)
+end)
+
+lib.callback.register('pockit:equipment:set', function(...)
+  if not equipment then return false end
+  return equipment.setEquipment(...)
+end)
+
+lib.callback.register('pockit:equipment:pouch', function(...)
+  if equipment then return equipment.readPouch(...) end
+end)
+
 require('modules.weapon_custom.server')(Inventory, Items, GetLocks)
+if AimrkAkimbo then AimrkAkimbo(Inventory, Items, GetLocks) end
 
 -- Swap the bundle and its pieces as one operation, including the grid fit check.
 exports('ReplaceClothingItems', function(source, inputs, outputs)
-  if GetInvokingResource() ~= 'ptech_pokit_clothing_catalog' then return false end
+  if GetInvokingResource() ~= 'ptech_robelle_catalog' then return false end
   local inv = Inventory(source)
   if not inv or not inv.player or Player(source).state.invBusy then return false, 'inventory_busy' end
 

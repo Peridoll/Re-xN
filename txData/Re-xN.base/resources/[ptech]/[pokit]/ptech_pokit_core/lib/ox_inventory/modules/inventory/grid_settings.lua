@@ -1,35 +1,43 @@
 local stateKey = 'pockit:grid:itemSettings'
 local filename = 'data/grid_items.json'
 
-return function(Items, Rules)
+return function(Items)
   local settings = { revision = 0, items = {} }
-  local raw = LoadResourceFile(shared.resource, filename)
-  if raw then
-    local ok, decoded = pcall(json.decode, raw)
-    if ok and type(decoded) == 'table' and type(decoded.items) == 'table' then
-      settings.revision = math.tointeger(decoded.revision) or 0
-      for name, value in pairs(decoded.items) do
-        local shape = Rules.normalizeSettings(value)
-        if type(name) == 'string' and shape then settings.items[name] = shape end
+  function ReadInventoryGridSettings(rules)
+    local nextSettings = { revision = 0, items = {} }
+    local raw = LoadResourceFile(shared.resource, filename)
+    if raw then
+      local ok, decoded = pcall(json.decode, raw)
+      if ok and type(decoded) == 'table' and type(decoded.items) == 'table' then
+        nextSettings.revision = math.tointeger(decoded.revision) or 0
+        for name, value in pairs(decoded.items) do
+          local shape = rules.normalizeSettings(value)
+          if type(name) == 'string' and shape then nextSettings.items[name] = shape end
+        end
+      else
+        warn('Pokit could not read the saved Grid item settings; keeping the last valid settings')
+        return settings
       end
-    else
-      warn('Pokit could not read the saved Grid item settings')
     end
+    return nextSettings
   end
 
-  local function apply(toItems)
-    for name, shape in pairs(settings.items) do
-      local item = toItems[name]
-      if item then Rules.applySettings(item, shape) end
-    end
+  function PublishInventoryGridSettings(nextSettings)
+    if nextSettings then settings = nextSettings end
+    GlobalState[stateKey] = nextSettings
   end
 
-  apply(Items())
-  AddEventHandler('ptech_pokit_core:applyGridSettings', apply)
-  GlobalState[stateKey] = settings
+  AddEventHandler('ptech_pokit_core:applyGridSettings', function(items)
+    local rules = StorageWeaponRules
+    if not rules then return end
+    for name, item in pairs(items) do
+      if settings.items[name] then rules.applySettings(item, settings.items[name]) end
+    end
+  end)
 
   lib.callback.register('pockit:grid:itemSettings', function(source, name)
-    if not IsPlayerAceAllowed(source, 'admin') or type(name) ~= 'string' then return false end
+    local Rules = StorageWeaponRules
+    if not Rules or not IsPlayerAceAllowed(source, 'admin') or type(name) ~= 'string' then return false end
     local item = Items(name)
     if not item or item.name ~= name then return false end
     local result = Rules.settings(item)
@@ -39,7 +47,8 @@ return function(Items, Rules)
   end)
 
   lib.callback.register('pockit:grid:saveItemSettings', function(source, data)
-    if not IsPlayerAceAllowed(source, 'admin') or type(data) ~= 'table' or type(data.name) ~= 'string' then
+    local Rules = StorageWeaponRules
+    if not Rules or not IsPlayerAceAllowed(source, 'admin') or type(data) ~= 'table' or type(data.name) ~= 'string' then
       return { ok = false }
     end
     if data.revision ~= settings.revision then return { ok = false, stale = true } end

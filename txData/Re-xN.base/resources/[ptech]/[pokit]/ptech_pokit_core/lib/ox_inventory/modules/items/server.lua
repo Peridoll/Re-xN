@@ -35,6 +35,24 @@ local function getItem(_, name)
     return ItemList[name]
 end
 
+function Items.ConvertLegacyMagazine(slot)
+    if slot.name ~= 'pockit_magazine' or ItemList[slot.name] then return end
+
+    local metadata = slot.metadata
+    local weapon = type(metadata) == 'table' and ItemList[metadata.weapon]
+    local ammo = weapon and ItemList[weapon.ammoname]
+    local rounds = ammo and math.tointeger(metadata.ammo)
+    local count = math.tointeger(slot.count)
+    if not rounds or rounds <= 0 or not count or count <= 0 or rounds > math.maxinteger // count then
+        return true
+    end
+
+    slot.name = ammo.name
+    slot.count = rounds * count
+    slot.metadata = { type = type(metadata.specialAmmo) == 'string' and metadata.specialAmmo or nil }
+    return true
+end
+
 setmetatable(Items --[[@as table]], {
 	__call = getItem
 })
@@ -305,6 +323,9 @@ function Items.CheckMetadata(metadata, item, name, ostime)
 	end
 
 	local migrated = PockitMagazines and item.weapon and PockitMagazines.migrate(item, metadata)
+	if PockitMagazines and item.name == PockitMagazines.item then
+		migrated = PockitMagazines.refreshLowGradeDescription(metadata, Items)
+	end
 	return metadata, migrated
 end
 

@@ -1,4 +1,4 @@
-local clothing = 'ptech_pokit_clothing_catalog'
+local clothing = 'ptech_robelle_catalog'
 
 local function forward(name, ...)
   if GetResourceState(clothing) ~= 'started' then return false, 'clothing_unavailable' end

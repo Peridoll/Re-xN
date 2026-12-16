@@ -1,5 +1,9 @@
 local locks = {}
 
+function InventoryHasActiveLocks()
+    return next(locks) ~= nil
+end
+
 ---@class Lock : string[]
 ---@field [number] string An acquired lock id.
 ---This object must be used with to-be-closed variables ensure

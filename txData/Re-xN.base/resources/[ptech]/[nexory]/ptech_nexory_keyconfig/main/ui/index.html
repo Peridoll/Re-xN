@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja" data-ptech-ui="text">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>P-Tech キー設定</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ptech-ui.css">
+  <script src="ptech-theme.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="panel" class="keyconfig-panel" data-ptech-ui="panel" hidden role="dialog" aria-modal="true" aria-labelledby="title">
+    <header><div><small data-ptech-ui="muted">P-Tech</small><h1 id="title">キー設定</h1></div><button id="close" data-ptech-ui="control" type="button">閉じる (Esc)</button></header>
+    <p data-ptech-ui="muted">操作ごとにキーを選び、各項目の「保存」を押してください。</p>
+    <div class="toolbar"><button id="refresh" data-ptech-ui="control" type="button">再取得</button><span id="notice" role="status"></span></div>
+    <div id="groups"></div>
+  </main>
+</body>
+</html>

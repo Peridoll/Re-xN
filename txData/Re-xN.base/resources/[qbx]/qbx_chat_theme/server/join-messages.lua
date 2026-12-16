@@ -12,7 +12,7 @@ forceConvarValue('chat_showJoins', 'false', 'qbx_chat:joinMessage')
 forceConvarValue('chat_showQuits', 'false', 'qbx_chat:quitMessage')
 
 AddEventHandler('playerJoining', function()
-    local joinMessage = GetConvar('qbx_chat:joinMessage', '^2%s joined the server')
+    local joinMessage = GetConvar('qbx_chat:joinMessage', '')
     if joinMessage == '' then
         return
     end
@@ -24,7 +24,7 @@ AddEventHandler('playerJoining', function()
 end)
 
 AddEventHandler('playerDropped', function(reason)
-    local quitMessage = GetConvar('qbx_chat:quitMessage', '^1%s left the server (%s)')
+    local quitMessage = GetConvar('qbx_chat:quitMessage', '')
     if quitMessage == '' then
         return
     end

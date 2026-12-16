@@ -1,7 +1,7 @@
-if GetResourceState('ptech_pokit_weapon_magazine') == 'started' then
+if GetResourceState('ptech_aimrk_magazine') == 'started' then
   -- Keep the legacy data path available for inventory integrations.
   local path = 'data/weapons.lua'
-  local owner = 'ptech_pokit_weapon_magazine'
+  local owner = 'ptech_aimrk_magazine'
   local source = assert(LoadResourceFile(owner, path), 'Missing Pokit weapon catalogue')
   return assert(load(source, ('@@%s/%s'):format(owner, path), 't', _ENV))()
 end
