@@ -18,6 +18,7 @@ const detailPlaceholder = byId('detail-placeholder');
 const detailActions = byId('detail-actions');
 const detailForm = byId('detail-form');
 const detailInput = byId('detail-input');
+const detailRefresh = byId('detail-refresh');
 const resourceBrowser = byId('resource-browser');
 const commandPage = byId('command-page');
 const commandList = byId('command-list');
@@ -33,6 +34,10 @@ const contextOption = byId('context-option');
 const folderNameDialog = byId('folder-name-dialog');
 const folderNameInput = byId('folder-name-input');
 const folderLabelsKey = 'ptech_resource_manager.folder_labels';
+const resourceViewKey = 'ptech_resource_manager.resource_view';
+const resourceNameDialog = byId('resource-name-dialog');
+const resourceNameInput = byId('resource-name-input');
+const hiddenDialog = byId('hidden-dialog');
 
 const runtimeLabels = { start: '起動', stop: '停止', restart: '再起動' };
 const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
@@ -43,8 +48,9 @@ let requestQueue = Promise.resolve();
 let folderHistory = [''], folderIndex = 0, folders = new Map();
 const expandedFolders = new Set();
 const folderLabels = readFolderLabels();
+let resourceView = readResourceView();
 let detailName, detailData, detailTicket = 0;
-let contextAnchor, editingFolder, newStamp;
+let contextAnchor, editingFolder, editingResource, newStamp;
 let savedPosition;
 let commandView;
 
@@ -208,16 +214,22 @@ function closeContextMenu(restoreFocus = false) {
   contextAnchor = null;
 }
 
-function showContextMenu(event, trigger, label, option, action) {
+function showContextMenu(event, trigger, label, option, action, more = []) {
   event.preventDefault();
   contextAnchor = trigger;
   contextMenu.setAttribute('aria-label', label);
-  contextOption.disabled = !action;
-  contextOption.textContent = option;
-  contextOption.onclick = action && (() => {
-    closeContextMenu(true);
-    action();
+  const options = [[option, action], ...more].map(([text, run], index) => {
+    const button = index === 0 ? contextOption : rowButton(null, 'context', text);
+    button.setAttribute('role', 'menuitem');
+    button.textContent = text;
+    button.disabled = !run;
+    button.onclick = run && (() => {
+      closeContextMenu(true);
+      run();
+    });
+    return button;
   });
+  contextMenu.replaceChildren(...options);
   contextMenu.hidden = false;
   const bounds = manager.getBoundingClientRect();
   const anchor = trigger.getBoundingClientRect();
@@ -225,21 +237,37 @@ function showContextMenu(event, trigger, label, option, action) {
   const y = event.type === 'keydown' ? anchor.bottom : event.clientY;
   contextMenu.style.left = Math.max(bounds.left + 4, Math.min(x, bounds.right - contextMenu.offsetWidth - 4)) + 'px';
   contextMenu.style.top = Math.max(bounds.top + 4, Math.min(y, bounds.bottom - contextMenu.offsetHeight - 4)) + 'px';
-  (action ? contextOption : contextMenu).focus({ preventScroll: true });
+  (options.find(button => !button.disabled) || contextMenu).focus({ preventScroll: true });
 }
+
+contextMenu.onkeydown = event => {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const buttons = [...contextMenu.querySelectorAll('button:not(:disabled)')];
+  if (!buttons.length) return;
+  event.preventDefault();
+  const index = buttons.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
+  buttons[(index + buttons.length) % buttons.length].focus();
+};
 
 function openStartupMenu(event, row) {
   const enabled = autoStartEnabled(row);
   const unavailable = row.fixedStartup ? '固定起動' : row.required ? '参加前の起動が必須'
     : row.startupLocked ? '設定がロック中' : startupRefreshRequired ? '右上の「更新」を押してください'
-    : listing.startupUnavailable ? '起動設定を読み込めません' : !listing.canConfigure ? '設定権限がありません' : '';
+    : listing.startupUnavailable ? '起動設定を読み込めません' : !row.permissions?.startup ? '設定権限がありません' : '';
   const trigger = event.currentTarget.querySelector('.resource-name, .power-button:not(:disabled)') ||
     detailTitle;
   const option = unavailable || (enabled ? '次回から非起動' : '次回から起動');
-  showContextMenu(event, trigger, '次回起動の設定', option, unavailable ? null : () => {
+  showContextMenu(event, trigger, 'リソースの操作', option, unavailable ? null : () => {
     if (detailName !== row.name && detailForm.hidden) openDetail(row.name, false);
     setAutoStart(row.name, !enabled);
-  });
+  }, [
+    ['表示名を編集', () => editResourceName(row.name)],
+    ['非表示にする', () => {
+      if (!saveResourceView(row.name, { hidden: true })) return;
+      statusText(resourceLabel(row.name) + ' を非表示にしました。');
+      render();
+    }]
+  ]);
 }
 
 document.addEventListener('pointerdown', event => {
@@ -261,7 +289,75 @@ function showDetail(data) {
   byId('detail-edit').hidden = !data.canEditDescription;
   byId('detail-reload').hidden = !data.descriptionError;
   detailForm.hidden = true;
+  detailRefresh.disabled = false;
   detailStatus(data.descriptionError || '', !!data.descriptionError);
+  renderMapPoints(data.map);
+}
+
+function renderMapPoints(map) {
+  const section = byId('map-locations');
+  section.hidden = !map;
+  byId('map-feedback').textContent = '';
+  byId('map-feedback').classList.remove('error');
+  if (!map) {
+    byId('map-points').replaceChildren();
+    return;
+  }
+  const points = Array.isArray(map.locations) ? map.locations : [];
+  const notice = [map.warning, !points.length &&
+    '座標を取得できませんでした。map-locations.json で登録できます。'].filter(Boolean).join(' ');
+  byId('map-notice').textContent = notice;
+  byId('map-notice').hidden = !notice;
+  byId('map-points').replaceChildren(...points.map(point => {
+    const row = element('li');
+    const text = element('div', null, 'map-point-text');
+    const approximate = point.kind === 'nearby';
+    const label = point.label + (approximate ? '（付近）' : '');
+    const heading = element('strong', label);
+    heading.title = label;
+    const coords = [point.x, point.y, point.z].map(value => value.toFixed(2)).join(', ');
+    text.append(heading, element('small', coords));
+    const buttons = element('div', null, 'map-point-actions');
+    const mark = rowButton('マーク', 'map-mark', label + ' を地図にマーク', () => useMapPoint(point, 'mark'));
+    const teleport = rowButton('テレポート', 'map-teleport', label + ' へテレポート', () => useMapPoint(point, 'teleport'),
+      !map.canTeleport || !map.running);
+    if (!map.canTeleport) teleport.title = 'テレポート権限がありません。';
+    else if (!map.running) teleport.title = 'マップを起動してからテレポートできます。';
+    buttons.append(mark, teleport);
+    row.append(text, buttons);
+    return row;
+  }));
+}
+
+let mapActionPending = false;
+async function useMapPoint(point, operation) {
+  if (mapActionPending) return;
+  const current = session;
+  const ticket = detailTicket;
+  const feedback = byId('map-feedback');
+  mapActionPending = true;
+  feedback.classList.remove('error');
+  feedback.textContent = '処理中…';
+  try {
+    await request('mapAction', { name: detailName, point: point.id, operation }, current);
+    if (current !== session) return;
+    if (operation === 'teleport') byId('close').click();
+    else if (ticket === detailTicket) feedback.textContent = '地図にマークを付けました。';
+  } catch (error) {
+    if (current !== session || ticket !== detailTicket) return;
+    feedback.textContent = error.message;
+    feedback.classList.add('error');
+  } finally {
+    mapActionPending = false;
+  }
+}
+
+function renderDetailName(name) {
+  detailTitle.textContent = resourceLabel(name);
+  detailTitle.title = name;
+  const original = byId('detail-original');
+  original.textContent = name;
+  original.hidden = !resourceView.get(name)?.label;
 }
 
 function markResourceSelection() {
@@ -274,35 +370,44 @@ function markResourceSelection() {
   }
 }
 
-async function openDetail(name, focus = true, scrollTop = 0) {
+async function openDetail(name, focus = true, scrollTop = 0, refresh = false) {
   if (!detailPanel.hidden && detailName === name && !detailForm.hidden) return;
   const current = session;
   const ticket = ++detailTicket;
   detailName = name;
   detailData = null;
-  detailTitle.textContent = resourceLabel(name);
-  detailTitle.title = name;
+  detailRefresh.disabled = true;
+  renderDetailName(name);
+  renderMapPoints(null);
   byId('detail-description').textContent = '';
   byId('detail-description').hidden = false;
   byId('detail-edit').hidden = byId('detail-reload').hidden = detailForm.hidden = true;
   byId('detail-save').disabled = byId('detail-cancel').disabled = false;
   detailInput.readOnly = false;
-  detailStatus('説明を読み込んでいます…');
+  detailStatus('詳細を読み込んでいます…');
   detailPlaceholder.hidden = true;
   detailPanel.hidden = false;
   markResourceSelection();
   renderDetailActions(listing.resources.find(row => row.name === name));
   if (focus) detailTitle.focus({ preventScroll: true });
   try {
-    const data = await request('details', { name }, current);
+    const data = await request('details', refresh ? { name, refresh: true } : { name }, current);
     if (current === session && ticket === detailTicket) {
       showDetail(data);
       detailBody.scrollTop = scrollTop;
+      if (refresh && !data.descriptionError) {
+        const resource = listing.resources.find(row => row.name === name);
+        if (resource) resource.description = data.description;
+        if (search.value.trim()) render();
+        detailStatus('詳細を再読み込みしました。');
+      }
     }
   } catch (error) {
     if (current !== session || ticket !== detailTicket) return;
     detailStatus(error.message, true);
     byId('detail-reload').hidden = false;
+  } finally {
+    if (current === session && ticket === detailTicket) detailRefresh.disabled = false;
   }
 }
 
@@ -316,12 +421,14 @@ function clearDetail() {
 
 byId('detail-reload').onclick = () => {
   detailForm.hidden = true;
-  openDetail(detailName);
+  openDetail(detailName, true, detailBody.scrollTop, true);
 };
+detailRefresh.onclick = () => openDetail(detailName, false, detailBody.scrollTop, true);
 byId('detail-edit').onclick = () => {
   detailInput.value = detailData.description;
   byId('detail-description').hidden = byId('detail-edit').hidden = true;
   detailForm.hidden = false;
+  detailRefresh.disabled = true;
   detailInput.focus();
 };
 byId('detail-cancel').onclick = () => showDetail(detailData);
@@ -401,6 +508,7 @@ function renderRow(row, showFolder) {
     label.append(warning);
   }
   name.append(label);
+  if (resourceView.get(row.name)?.label) name.append(element('small', row.name, 'original-name'));
   if (showFolder && row.folder) name.append(element('span', displayFolderPath(folderPath(row.folder)), 'resource-folder'));
 
   const state = element('td', null, 'resource-state');
@@ -420,7 +528,7 @@ function renderDetailActions(row) {
   const actions = element('div', null, 'resource-actions');
   const protectedResource = row.fixed || row.locked || row.self;
   const displayName = resourceLabel(row.name);
-  const disabled = !listing.canOperate || listing.startupUnavailable;
+  const disabled = listing.startupUnavailable;
   const powerOperation = running || stopping ? 'stop' : 'start';
   const state = stateLabel(row);
   const startupState = startupStateLabel(row);
@@ -439,7 +547,7 @@ function renderDetailActions(row) {
   } else {
     const powerLabel = displayName + ' を' + runtimeLabels[powerOperation];
     const power = rowButton(null, 'power', powerLabel, () => runRuntime(powerOperation, row.name),
-      protectedResource || disabled || (!running && !stopped));
+      protectedResource || disabled || !row.permissions?.[powerOperation] || (!running && !stopped));
     power.className = 'power-button';
     power.dataset.power = powerState;
     power.title = (power.disabled ? state : runtimeLabels[powerOperation] + ' · ' + state) + ' · ' + startupState;
@@ -466,7 +574,7 @@ function renderDetailActions(row) {
       actions.append(locked);
     } else {
       const restart = rowButton(null, 'restart', displayName + ' を再起動',
-        () => runRuntime('restart', row.name), disabled || !running || row.ready === false);
+        () => runRuntime('restart', row.name), disabled || !row.permissions?.restart || !running || row.ready === false);
       restart.className = 'restart-button pencil-button';
       restart.title = runtimeLabels.restart;
       const restartIcon = element('span', null, 'toolbar-icon refresh-icon');
@@ -595,7 +703,8 @@ async function openCommands(name, previous) {
   try {
     const data = await request('commands', { name, all: view.all }, session);
     if (view !== commandView) return;
-    view.commands = Object.values(data || {}).filter(entry => typeof entry?.name === 'string').sort(compareResources);
+    view.commands = Object.values(data || {}).filter(entry => typeof entry?.name === 'string'
+      && !resourceView.get(entry.resource)?.hidden).sort((a, b) => collator.compare(a.name, b.name));
     renderCommands(view, previous);
   } catch (error) {
     if (view === commandView) status.textContent = error.message;
@@ -637,10 +746,94 @@ byId('command-form').onsubmit = async event => {
   }
 };
 
-function resourceLabel(name) {
+function defaultResourceLabel(name) {
   return name.replace(/_+/g, ' ').trim().replace(/(^| )(\p{L})/gu, (_, prefix, initial) =>
     prefix + initial.toUpperCase()) || name;
 }
+
+function resourceLabel(name) {
+  return resourceView.get(name)?.label || defaultResourceLabel(name);
+}
+
+function readResourceView() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(resourceViewKey) || '[]');
+    return new Map(entries.filter(entry => Array.isArray(entry) && typeof entry[0] === 'string'
+      && entry[1] && typeof entry[1] === 'object').map(([name, view]) => [name, {
+      label: typeof view.label === 'string' ? view.label.trim().slice(0, 64) : '',
+      hidden: view.hidden === true
+    }]));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveResourceView(name, patch) {
+  const next = new Map(resourceView);
+  const value = { ...next.get(name), ...patch };
+  if (value.label || value.hidden) next.set(name, value);
+  else next.delete(name);
+  try {
+    localStorage.setItem(resourceViewKey, JSON.stringify([...next]));
+    resourceView = next;
+    return true;
+  } catch {
+    statusText('リソースの表示設定を保存できませんでした。', true);
+    return false;
+  }
+}
+
+function editResourceName(name) {
+  editingResource = name;
+  resourceNameInput.value = resourceLabel(name);
+  resourceNameDialog.showModal();
+  resourceNameInput.select();
+}
+
+byId('resource-name-cancel').onclick = () => resourceNameDialog.close();
+byId('resource-name-reset').onclick = () => {
+  resourceNameInput.value = defaultResourceLabel(editingResource);
+  resourceNameInput.focus();
+};
+byId('resource-name-form').onsubmit = event => {
+  event.preventDefault();
+  const label = resourceNameInput.value.trim();
+  if (saveResourceView(editingResource, { label: label === defaultResourceLabel(editingResource) ? '' : label })) {
+    statusText('リソースの表示名を保存しました。');
+    render();
+  }
+  resourceNameDialog.close();
+};
+
+function renderHiddenResources() {
+  const hidden = [...resourceView].filter(([, view]) => view.hidden)
+    .map(([name]) => name).sort((a, b) => collator.compare(resourceLabel(a), resourceLabel(b)));
+  byId('hidden-empty').hidden = hidden.length > 0;
+  byId('hidden-list').replaceChildren(...hidden.map(name => {
+    const row = element('li');
+    const info = element('div', null, 'hidden-resource-name');
+    info.append(element('strong', resourceLabel(name)));
+    if (resourceView.get(name).label) info.append(element('small', name, 'original-name'));
+    const restore = rowButton('再表示', 'restore-resource', resourceLabel(name) + ' を再表示', () => {
+      if (!saveResourceView(name, { hidden: false })) {
+        byId('hidden-status').textContent = 'リソースの表示設定を保存できませんでした。';
+        return;
+      }
+      byId('hidden-status').textContent = resourceLabel(name) + ' を再表示しました。';
+      renderHiddenResources();
+      render();
+      (byId('hidden-list').querySelector('button') || byId('hidden-close')).focus();
+    });
+    row.append(info, restore);
+    return row;
+  }));
+}
+
+byId('hidden-resources').onclick = () => {
+  byId('hidden-status').textContent = '';
+  renderHiddenResources();
+  hiddenDialog.showModal();
+};
 
 function normalize(value) {
   return value.normalize('NFKC').toLowerCase();
@@ -856,12 +1049,12 @@ function renderFolderRow(path) {
 }
 
 function compareResources(a, b) {
-  return collator.compare(a.name, b.name);
+  return collator.compare(resourceLabel(a.name), resourceLabel(b.name)) || collator.compare(a.name, b.name);
 }
 
 function render() {
   closeContextMenu(true);
-  const rows = listing?.resources || [];
+  const rows = (listing?.resources || []).filter(row => !resourceView.get(row.name)?.hidden);
   const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
   const searching = terms.length > 0;
   folders = indexFolders(rows);
@@ -896,7 +1089,14 @@ function render() {
   folderRows.replaceChildren(...children.map(renderFolderRow));
   resourceRows.replaceChildren(output);
   const selected = rows.find(row => row.name === detailName);
-  if (selected) renderDetailActions(selected);
+  if (selected) {
+    renderDetailName(selected.name);
+    renderDetailActions(selected);
+    if (detailData?.map && detailData.map.running !== (selected.state === 'started')) {
+      detailData.map.running = selected.state === 'started';
+      renderMapPoints(detailData.map);
+    }
+  }
   else if (detailName) clearDetail();
   if (commandView && !rows.some(row => row.name === commandView.name)) closeCommands(false);
   markResourceSelection();
@@ -933,15 +1133,23 @@ function render() {
   }
 }
 
-function readListing(refresh = false) {
-  perform(async current => {
-    const result = await request(refresh && listing?.canOperate ? 'refresh' : 'list', {}, current);
+async function readListing(refresh = false) {
+  if (busy || manager.hidden) return;
+  const current = session;
+  const selected = detailName;
+  let updated = false;
+  await perform(async current => {
+    const result = await request(refresh && listing?.canRefresh ? 'refresh' : 'list', {}, current);
     if (current === session) {
       startupRevision = result.startupRevision;
       startupRefreshRequired = false;
+      updated = true;
     }
     return result;
   }, { message: refresh ? '一覧を更新しました。' : '' });
+  if (refresh && updated && session === current && !manager.hidden && selected && detailName === selected) {
+    openDetail(selected, false, detailBody.scrollTop);
+  }
 }
 
 function resetView() {
@@ -960,6 +1168,8 @@ function resetView() {
   if (confirmation.open) confirmation.close('cancel');
   if (shortcutDialog.open) shortcutDialog.close('cancel');
   if (folderNameDialog.open) folderNameDialog.close();
+  if (resourceNameDialog.open) resourceNameDialog.close();
+  if (hiddenDialog.open) hiddenDialog.close();
   closeContextMenu();
   closeCommands(false);
   clearDetail();

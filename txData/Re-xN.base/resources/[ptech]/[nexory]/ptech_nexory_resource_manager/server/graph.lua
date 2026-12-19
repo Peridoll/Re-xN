@@ -66,14 +66,18 @@ local function walk(nodes, roots, direction, visit)
   end
 end
 
-function graph.plan(operation, names)
+function graph.plan(operation, names, authorize)
   local loaded, reason = startup.reload()
   if not loaded then return nil, reason end
   local nodes = graph.scan()
   local roots, err = targets(nodes, names)
   if not roots then return nil, err end
+  for _, name in ipairs(roots) do
+    if not authorize(name) then return nil, '操作権限がありません：' .. name end
+  end
   local plan = { stop = {}, start = {} }
   local function add(step, node)
+    if not authorize(node.name) then return '操作権限がありません：' .. node.name end
     if node.locked then return 'ロックされているため全操作を中止しました：' .. node.name end
     table.insert(plan[step], node.name)
   end
@@ -134,7 +138,7 @@ local flags = {
 }
 
 -- Build one validated patch before writing startup.json. Never touch server.cfg.
-function graph.settings(action, names, expectedRevision)
+function graph.settings(action, names, expectedRevision, authorize)
   local patch = flags[action]
   if not patch then return nil, '設定が無効です。' end
   local loaded, reason = startup.reload()
@@ -159,6 +163,7 @@ function graph.settings(action, names, expectedRevision)
     end
   end
   for _, name in ipairs(roots) do
+    if not authorize(name) then return nil, '起動設定の変更権限がありません：' .. name end
     err = change(nodes[name], patch)
     if err then return nil, err end
   end
@@ -178,6 +183,9 @@ function graph.settings(action, names, expectedRevision)
     end)
   end
   if err then return nil, err end
+  for name in pairs(changes) do
+    if not authorize(name) then return nil, '起動設定の変更権限がありません：' .. name end
+  end
   if next(changes) then
     local saved, reason, code = startup.saveChanges(changes)
     if not saved then return nil, reason, code end

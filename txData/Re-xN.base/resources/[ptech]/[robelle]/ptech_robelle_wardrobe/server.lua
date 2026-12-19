@@ -2,6 +2,9 @@ local prefix = 'pokit_wardrobe:'
 local core = exports.ptech_pokit_core
 local applying = {}
 local order = { 'head', 'torso', 'legs', 'feet' }
+local slots = { head = true, torso = true, legs = true, feet = true }
+local models = { mp_m_freemode_01 = true, mp_f_freemode_01 = true }
+local catalog = exports.ptech_robelle_catalog
 
 local function license(player)
   return GetPlayerIdentifierByType(player, 'license')
@@ -99,13 +102,29 @@ lib.callback.register(prefix .. 'list', function(player)
   return true, rows or {}
 end)
 
+local function validLabel(label)
+  label = type(label) == 'string' and label:match('^%s*(.-)%s*$') or ''
+  local size = utf8.len(label)
+  if size and size >= 1 and size <= 80 and not label:find('%c') then return label end
+end
+
+local function insertOutfit(account, label, model, piecesJson)
+  local changed = MySQL.update.await([[
+    INSERT IGNORE INTO pokit_wardrobe_outfits (account_id, label, model, pieces_json)
+    SELECT a.id, ?, ?, ? FROM pokit_wardrobe_accounts a
+      LEFT JOIN pokit_wardrobe_outfits o ON o.account_id = a.id
+     WHERE a.id = ? GROUP BY a.id HAVING COUNT(o.id) < 200
+  ]], { label, model, piecesJson, account })
+  if changed ~= 1 then return false, 'コーデ名が重複しているか、200件に達しています。' end
+  return true
+end
+
 lib.callback.register(prefix .. 'save', function(player, label)
   local identity = license(player)
   local account = getAccount(identity)
   if not account or identity ~= license(player) then return false, '先にWebアカウントを連携してください。' end
-  label = type(label) == 'string' and label:match('^%s*(.-)%s*$') or ''
-  local size = utf8.len(label)
-  if not size or size < 1 or size > 80 or label:find('%c') then return false, 'コーデ名は1〜80文字で入力してください。' end
+  label = validLabel(label)
+  if not label then return false, 'コーデ名は1〜80文字で入力してください。' end
   local model = modelFor(player)
   if not model then return false, '対応キャラクターで実行してください。' end
   local _, current = inventory(player, model)
@@ -114,13 +133,8 @@ lib.callback.register(prefix .. 'save', function(player, label)
     if current and current[slot] then pieces[#pieces + 1] = current[slot] end
   end
   if #pieces == 0 then return false, '装備中のRobelle衣装がありません。' end
-  local changed = MySQL.update.await([[
-    INSERT IGNORE INTO pokit_wardrobe_outfits (account_id, label, model, pieces_json)
-    SELECT a.id, ?, ?, ? FROM pokit_wardrobe_accounts a
-      LEFT JOIN pokit_wardrobe_outfits o ON o.account_id = a.id
-     WHERE a.id = ? GROUP BY a.id HAVING COUNT(o.id) < 200
-  ]], { label, model, json.encode(pieces), account })
-  if changed ~= 1 then return false, 'コーデ名が重複しているか、200件に達しています。' end
+  local ok, message = insertOutfit(account, label, model, json.encode(pieces))
+  if not ok then return false, message end
   return true, '着用中のRobelle衣装を保存しました。'
 end)
 
@@ -227,3 +241,153 @@ lib.callback.register(prefix .. 'apply', function(player, id)
   end
   return result, message
 end)
+
+local function integer(value, min, max)
+  return type(value) == 'number' and value >= min and value <= max and value % 1 == 0
+end
+
+local function decodePieces(value)
+  local ok, decoded = pcall(json.decode, value)
+  return ok and type(decoded) == 'table' and decoded or nil
+end
+
+local function registerApp(name, handler, requiresAccount)
+  lib.callback.register(prefix .. name, function(player, payload)
+    if not RobelleClothingSchemaReady then return false, 'ワードローブの準備中です。' end
+    local identity = license(player)
+    if not identity then return false, 'キャラクターの読み込みをお待ちください。' end
+    local called, result, message = pcall(function()
+      local account = requiresAccount and getAccount(identity)
+      if requiresAccount and (not account or identity ~= license(player)) then
+        return false, '先にWebアカウントと連携してください。'
+      end
+      return handler(player, payload, account, identity)
+    end)
+    if called then return result, message end
+    print(('[Robelle Wardrobe] %s: %s'):format(name, result))
+    return false, '処理できませんでした。もう一度お試しください。'
+  end)
+end
+
+registerApp('appState', function(player, _, _, identity)
+  local account = getAccount(identity)
+  if identity ~= license(player) then return false, 'キャラクターの読み込みをお待ちください。' end
+  local result = { linked = account and true or false, model = modelFor(player), outfits = {} }
+  if not account then return result end
+  result.outfits = MySQL.query.await([[
+    SELECT id, label, model, pieces_json FROM pokit_wardrobe_outfits WHERE account_id = ? ORDER BY id DESC LIMIT 200
+  ]], { account }) or {}
+  if identity ~= license(player) then return false, 'キャラクターの読み込みをお待ちください。' end
+  for _, outfit in ipairs(result.outfits) do
+    outfit.pieces = decodePieces(outfit.pieces_json) or {}
+    outfit.pieces_json = nil
+  end
+  return result
+end)
+
+local function catalogLabel(entry)
+  if entry.label and entry.label ~= '' then return entry.label end
+  return ('%s #%d'):format(entry.collection ~= '' and entry.collection or 'GTA標準', entry.drawable)
+end
+
+registerApp('appCatalog', function(_, payload)
+  if type(payload) ~= 'table' or not models[payload.model] or not slots[payload.slot]
+    or not integer(payload.after, 0, 4294967295) then return false, 'カタログの絞り込み条件が無効です。' end
+  local word = type(payload.q) == 'string' and payload.q:match('^%s*(.-)%s*$') or ''
+  if #word > 320 or (utf8.len(word) or 81) > 80 then return false, '検索語は80文字以内で入力してください。' end
+  local rows = MySQL.query.await([[
+    SELECT id, model, slot, component, collection, drawable, textures, label, category, image_url
+    FROM pokit_clothing_catalog WHERE active = 1 AND model = ? AND slot = ? AND id > ?
+      AND (? = '' OR LOCATE(?, CONCAT_WS(' ', label, category, collection, drawable)) > 0)
+    ORDER BY id LIMIT 51
+  ]], { payload.model, payload.slot, payload.after, word, word }) or {}
+  local nextId
+  if #rows > 50 then
+    rows[51] = nil
+    nextId = rows[50].id
+  end
+  for _, entry in ipairs(rows) do entry.label = catalogLabel(entry) end
+  return { items = rows, next = nextId }
+end)
+
+registerApp('appSave', function(player, payload, account, identity)
+  if type(payload) ~= 'table' then return false, 'コーデの入力内容を確認してください。' end
+  local label = validLabel(payload.label)
+  if not label then return false, 'コーデ名は1〜80文字で入力してください。' end
+  local model, picks = payload.model, payload.picks
+  if not models[model] or type(picks) ~= 'table' or #picks < 1 or #picks > 4 then
+    return false, '対応モデルの衣装を1〜4点選択してください。'
+  end
+  local pieces, used = {}, {}
+  for i = 1, #picks do
+    local pick = picks[i]
+    if type(pick) ~= 'table' or not integer(pick.id, 1, 4294967295) or not integer(pick.texture, 0, 10000) then
+      return false, '衣装と色柄を確認してください。'
+    end
+    local entry = catalog:GetCatalogEntry(pick.id)
+    if not entry or entry.model ~= model or used[entry.slot] or pick.texture >= entry.textures then
+      return false, '同じ部位の重複や、利用できない衣装・色柄があります。'
+    end
+    local name = catalogLabel(entry)
+    while #name > 80 do name = name:sub(1, utf8.offset(name, -1) - 1) end
+    local piece = {
+      catalogId = entry.id, model = model, slot = entry.slot, label = name, weight = 0,
+      variations = { {
+        kind = entry.kind, id = entry.component, collection = entry.collection,
+        drawable = entry.drawable, texture = pick.texture,
+      } },
+    }
+    if not RobelleClothingPiece(piece) then return false, '利用できない衣装が含まれています。' end
+    used[entry.slot], pieces[i] = true, piece
+  end
+  if identity ~= license(player) then return false, 'キャラクターの読み込みをお待ちください。' end
+  return insertOutfit(account, label, model, json.encode(pieces))
+end, true)
+
+registerApp('appImport', function(player, payload, account, identity)
+  if type(payload) ~= 'table' then return false, 'コーデコードを確認してください。' end
+  local code = type(payload.code) == 'string' and payload.code:match('^%s*(.-)%s*$'):lower() or ''
+  if #code ~= 27 or not code:match('^rw%-[a-f0-9]+$') then return false, 'コーデコードの形式を確認してください。' end
+  local label = validLabel(payload.label)
+  if not label then return false, 'コーデ名は1〜80文字で入力してください。' end
+  local outfit = MySQL.single.await([[
+    SELECT o.model, o.pieces_json FROM pokit_wardrobe_codes c
+    JOIN pokit_wardrobe_outfits o ON o.id = c.outfit_id
+    WHERE c.code_hash = SHA2(?, 256) AND c.expires_at > CURRENT_TIMESTAMP
+  ]], { code })
+  if not outfit or identity ~= license(player) then return false, 'コーデコードが無効か、期限が切れています。' end
+  return insertOutfit(account, label, outfit.model, outfit.pieces_json)
+end, true)
+
+registerApp('appDelete', function(_, id, account)
+  if not integer(id, 1, 4294967295) then return false, 'コーデIDが無効です。' end
+  if MySQL.update.await('DELETE FROM pokit_wardrobe_outfits WHERE id = ? AND account_id = ?', { id, account }) ~= 1 then
+    return false, 'コーデが見つかりません。'
+  end
+  return true
+end, true)
+
+registerApp('appPack', function(player, id, account, identity)
+  if not integer(id, 1, 4294967295) then return false, 'コーデIDが無効です。' end
+  local outfit = MySQL.single.await([[
+    SELECT model, pieces_json FROM pokit_wardrobe_outfits WHERE id = ? AND account_id = ?
+  ]], { id, account })
+  if not outfit or identity ~= license(player) then return false, 'コーデが見つかりません。' end
+  if applying[identity] then return false, '着替えが終わってからお試しください。' end
+  if modelFor(player) ~= outfit.model then return false, '対応キャラクターモデルが異なります。' end
+  local pieces = decodePieces(outfit.pieces_json)
+  if not pieces or RobelleClothingOutfit(pieces) ~= outfit.model then
+    return false, '着替えキットには同じモデルの衣装が2点以上必要です。'
+  end
+  local entries = inventory(player, outfit.model)
+  local selected = entries and plan(entries, pieces)
+  if not selected then return false, 'コーデと同じ色柄の服を所持品に揃えてください。' end
+  if selected[1].bundle then return false, 'このコーデの着替えキットをすでに所持しています。' end
+  local chosen = {}
+  for i, entry in ipairs(selected) do
+    if entry.worn then return false, '選んだ服を装備欄から外してからお試しください。' end
+    chosen[i] = entry.slot
+  end
+  if not core:PackClothing(player, chosen) then return false, '服をまとめられませんでした。所持品を確認してください。' end
+  return true, '服を着替えキットにまとめました。'
+end, true)

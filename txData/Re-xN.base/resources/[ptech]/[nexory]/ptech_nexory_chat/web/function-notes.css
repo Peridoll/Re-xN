@@ -1,0 +1,160 @@
+#function-notes[hidden],
+.function-notebook [hidden] { display: none; }
+
+#function-notes {
+  position: fixed;
+  z-index: 12;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #151d2654;
+  color: #293344;
+  font-family: 'Yu Gothic UI', sans-serif;
+  font-size: 14px;
+}
+
+.function-notebook {
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 36px));
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 20px 24px;
+  border: 1px solid #c9b894;
+  border-radius: 5px 8px 6px 4px;
+  background:
+    linear-gradient(90deg, transparent 14px, #aa686838 14px 15px, transparent 15px),
+    repeating-linear-gradient(180deg, transparent 0 23px, #75879c22 23px 24px),
+    linear-gradient(140deg, #fff8e8, #f1e5cb);
+  box-shadow: 0 4px 0 -2px #ac9b76, 0 20px 48px #11192375;
+}
+
+.function-notes-header,
+.function-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.function-notes-header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #9c916d70;
+}
+
+.function-notes-header h1 { margin: 0; font-size: 24px; }
+
+.function-notebook button {
+  padding: 6px 11px;
+  border: 1px solid #a39678;
+  border-radius: 4px;
+  background: #fffaf08c;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.function-notebook button:hover:not(:disabled) { background-color: #ead8ac; }
+.function-notebook button:disabled { opacity: .5; cursor: default; }
+
+.function-notebook button.function-primary {
+  background: #385349;
+  border-color: #2b4137;
+  color: #fff9e9;
+}
+
+.function-notebook button.function-primary:hover:not(:disabled) { background: #456456; }
+.function-notebook button.function-danger { color: #944733; }
+
+.function-notebook kbd {
+  padding: 1px 4px;
+  border: 1px solid #a3967866;
+  border-radius: 3px;
+  font-family: Consolas, monospace;
+}
+
+.function-notebook .function-notes-view { display: grid; gap: 8px; }
+
+#function-list {
+  box-sizing: border-box;
+  min-height: 175px;
+  max-height: min(360px, 46vh);
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid #beae8975;
+  border-radius: 4px;
+  list-style: none;
+}
+
+#function-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#function-list .function-note-select {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+
+#function-list .function-note-select[aria-pressed='true'] {
+  border-color: #b6a16e;
+  background: #d7bd7c54;
+}
+
+#function-list .function-note-select span { overflow-wrap: anywhere; }
+
+#function-list .function-binding-toggle {
+  flex: 0 0 auto;
+  min-width: 59px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #5f584a;
+}
+
+#function-list .function-binding-toggle[aria-checked='true'] {
+  background: #e1ead9;
+  border-color: #788f72;
+  color: #314739;
+}
+
+.function-empty { padding: 9px; color: #625e53; }
+
+.function-notebook label { font-weight: 700; }
+
+#function-title,
+#function-source {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #b6a98e;
+  border-radius: 4px;
+  background: #fffaf0b5;
+  color: inherit;
+}
+
+#function-title { font: inherit; }
+
+#function-source {
+  min-height: 155px;
+  height: min(260px, 34vh);
+  resize: vertical;
+  tab-size: 2;
+  font: 14px/1.55 Consolas, 'Yu Gothic UI', monospace;
+}
+
+.function-example { color: #575b5f; }
+.function-example summary { cursor: pointer; }
+.function-example pre { margin: 8px 0; overflow: auto; }
+.function-example p { margin: 6px 0; }
+#function-status { min-height: 1.3em; margin: 8px 0 0; }
+#function-status.is-error { color: #983f2e; }

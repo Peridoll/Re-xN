@@ -88,26 +88,27 @@ return function(context)
   end
 
   local function refreshSlots()
-    local visible = {}
+    local slots = {}
     local inventory = context.inventory()
     local ammoRows = Equipment.ammoRows(inventory)
+    local showAmmoPouch = Equipment.hasEquippedFirearm(inventory)
     local left, right = find('leftHand'), find('rightHand')
     local only = left or right
     local twoHanded = only and not (left and right) and Equipment.hands(Items[only.name]) == 2
-    local function add(id, entry, combined)
+    local function add(id, entry, combined, hidden)
       local slot = Equipment.byId[id]
       if Equipment.available(id, ammoRows) then
         local bindingId = combined and 'leftHand' or id
-        visible[#visible + 1] = {
+        slots[#slots + 1] = {
           id = id,
           label = slot.label,
           kind = slot.kind,
           combined = combined,
+          hidden = hidden,
           bindingId = bindingId,
           row = slot.row,
           column = slot.column,
           key = assignedKey(bindingId),
-          rightKey = combined and assignedKey('rightHand') or nil,
           item = preview(entry, Items),
         }
       end
@@ -121,21 +122,21 @@ return function(context)
     local akimboAvailable = canAkimbo(left, right)
     local akimboKey = assignedKey('akimbo')
     if akimboAvailable then
-      visible[#visible + 1] = { id = 'akimbo', kind = 'akimbo', label = 'アキンボ', key = akimboKey,
+      slots[#slots + 1] = { id = 'akimbo', kind = 'akimbo', label = 'アキンボ', key = akimboKey,
         canDraw = type(context.drawAkimbo) == 'function' }
     end
     local akimboTakesThird = akimboKey and akimboAvailable
     for index = 3, 5 do
       local id = 'quick' .. index
-      visible[#visible + 1] = {
+      slots[#slots + 1] = {
         id = id, kind = 'quickKey', slot = index,
         key = (index ~= 3 or not akimboTakesThird) and assignedKey(id) or nil,
       }
     end
     for _, slot in ipairs(Equipment.slots) do
-      if slot.row then add(slot.id, find(slot.id)) end
+      if slot.row then add(slot.id, find(slot.id), nil, slot.kind == 'ammoPouch' and not showAmmoPouch) end
     end
-    SendNUIMessage({ action = 'pockitEquipment:slots', data = visible })
+    SendNUIMessage({ action = 'pockitEquipment:slots', data = slots })
   end
 
   local function ready(_, cb)

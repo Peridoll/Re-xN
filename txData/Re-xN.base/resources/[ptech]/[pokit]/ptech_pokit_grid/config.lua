@@ -9,6 +9,7 @@ local lShaped = { width = 2, height = 2, shape = { '##', '#.' } }
 return {
   columns = 10,
   defaults = { width = 2, height = 2, maxStack = 999 },
+  magazine = small,
   items = {
     -- Food and drinks
     water = { width = 1, height = 2, maxStack = 64 },
@@ -58,7 +59,6 @@ return {
     parachute = square,
     diving_gear = square,
     diving_fill = tall,
-    pockit_magazine = tall,
 
     -- Medical supplies, tools and electronics
     bandage = wide,

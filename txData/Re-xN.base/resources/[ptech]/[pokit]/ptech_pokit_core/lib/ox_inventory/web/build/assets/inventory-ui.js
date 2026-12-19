@@ -65,19 +65,19 @@ window.pokitWeaponAmmo = (entry, definitions) => {
   if (!definition) return;
 
   const metadata = entry.metadata ?? {};
-  const lowGradeCapacity = definition.lowGradeMagazineCapacity;
-  const profile = lowGradeCapacity ? definitions[metadata.weapon]?.ammoCapacities : definition.ammoCapacities;
-  if (!profile && !lowGradeCapacity) return;
+  const magazine = definition.magazine;
+  const profile = magazine ? definitions[magazine.weapon]?.ammoCapacities : definition.ammoCapacities;
+  if (!profile && !magazine) return;
   const rounds = metadata.ammo ?? 0;
   if (!Number.isInteger(rounds) || rounds < 0) return;
 
   const variant = metadata.pockitMagazine?.variant;
-  let capacity = profile?.standard ?? lowGradeCapacity;
+  let capacity = magazine?.capacity ?? profile?.standard;
   if (metadata.specialAmmo) {
-    capacity = profile?.special?.[metadata.specialAmmo] ?? lowGradeCapacity;
-  } else if (!lowGradeCapacity && variant) {
+    capacity = profile?.special?.[metadata.specialAmmo] ?? magazine?.capacity;
+  } else if (!magazine && variant) {
     if (variant !== 'standard') capacity = profile.components?.[variant];
-  } else if (!lowGradeCapacity && Array.isArray(metadata.components)) {
+  } else if (!magazine && Array.isArray(metadata.components)) {
     for (const component of metadata.components) {
       const componentCapacity = profile.components?.[component];
       if (componentCapacity === undefined && !definitions[component]?.magazineComponent) continue;

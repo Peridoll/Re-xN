@@ -54,6 +54,7 @@
 }
 
 .pockit-equipment-akimbo {
+  position: relative;
   display: grid;
   justify-items: center;
   min-inline-size: 2rem;
@@ -67,7 +68,8 @@
 
 .pockit-equipment-akimbo:hover { background: var(--pokit-theme-menu-hover, #33343f); }
 .pockit-equipment-akimbo svg { width: 1.35rem; height: 1.15rem; fill: currentColor; }
-.pockit-equipment-akimbo-key { font-size: 0.65rem; }
+.pockit-equipment-akimbo:has(.pockit-equipment-key-badge) svg { align-self: end; }
+.pockit-equipment-akimbo > .pockit-equipment-key-badge { min-inline-size: 1.2rem; min-block-size: 0.72rem; font-size: 0.58rem; }
 
 .pockit-equipment-ammo-rows {
   display: grid;
@@ -107,12 +109,30 @@
   pointer-events: auto;
 }
 
-.pockit-equipment-quick-hint {
+.pockit-equipment-key-badge,
+body.pockit-equipment-enabled .pockit-equipment-quick-cell .inventory-slot-number {
+  box-sizing: border-box;
   position: absolute;
   inset-block-start: 0;
-  inset-inline-start: 0;
+  inset-inline-start: 0.2rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  inline-size: max-content;
+  min-inline-size: 1.55rem;
+  min-block-size: 0.95rem;
+  height: auto;
+  padding: 0 0.3rem 0.14rem;
+  border: 1px solid color-mix(in srgb, var(--pokit-theme-text, #c1c2c5) 24%, transparent);
+  border-block-start: 0;
+  border-radius: 0 0 999px 999px;
+  background: color-mix(in srgb, var(--pokit-theme-focus, #a9bbdc) 23%, var(--pokit-theme-menu, #22232c));
+  color: var(--pokit-theme-text, #e6eaf2);
+  font: 700 0.72rem/1 Roboto, sans-serif;
   pointer-events: none;
 }
+
+body.pockit-equipment-enabled .pockit-equipment-quick-cell .inventory-slot-number::after { content: none; }
 
 .pockit-hand-slots {
   display: grid;
@@ -170,7 +190,6 @@
 .pockit-equipment-compact .pockit-equipment-refill { inset: 0; font-size: 1.25rem; }
 
 .pockit-equipment-two-handed { grid-column: span 2; }
-.pockit-equipment-two-handed > .pockit-equipment-heading { justify-content: space-between; }
 .pockit-equipment-occupied { cursor: grab; }
 .pockit-equipment-occupied:active { cursor: grabbing; }
 .pockit-equipment-dragging { opacity: 0.45; }

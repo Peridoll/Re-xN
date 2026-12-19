@@ -3,7 +3,7 @@ local config = {
   stateKey = 'aimrk:akimboWeapon',
   reloadMs = 3400,
   spread = 0.033,
-  bracedSpread = 0.021,
+  bracedSpread = 0.009,
   -- Per-gun overrides. Eligibility comes from Equipment's hand count.
   weapons = {
     WEAPON_APPISTOL = { interval = 100, standard = 18, extended = 36, automatic = true },

@@ -172,11 +172,13 @@ return function(Inventory, Items, GetLocks)
 
   lib.callback.register('aimrk:akimbo:finishReload', function(source, id, reloadId)
     local session = validate(source, id)
-    if not session or session.reloadId ~= reloadId or not session.reloadAt or GetGameTimer() < session.reloadAt then return end
+    if not session or session.reloadId ~= reloadId or not session.reloadAt then return end
+    local remaining = session.reloadAt - GetGameTimer()
+    if remaining > 0 then return { wait = remaining } end
     session.reloadAt = nil
-    if not PockitMagazines then return end
-    local left, right = PockitMagazines.swapAkimbo(session.inv, session.hands)
-    if not left then return end
+    if not PockitMagazines then return { error = 'unavailable' } end
+    local left, right, failure = PockitMagazines.swapAkimbo(session.inv, session.hands)
+    if not left then return { error = failure or 'no_spare' } end
     session.hands[1].entry, session.hands[2].entry = left, right
     return snapshot(session)
   end)

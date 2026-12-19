@@ -36,10 +36,16 @@ local function getItem(_, name)
 end
 
 function Items.ConvertLegacyMagazine(slot)
+    local metadata = type(slot.metadata) == 'table' and slot.metadata or {}
+    local converted = PockitMagazines and PockitMagazines.legacyItem(slot.name, metadata)
+    if converted and ItemList[converted] then
+        slot.name = converted
+        slot.metadata = metadata
+        return true
+    end
     if slot.name ~= 'pockit_magazine' or ItemList[slot.name] then return end
 
-    local metadata = slot.metadata
-    local weapon = type(metadata) == 'table' and ItemList[metadata.weapon]
+    local weapon = ItemList[metadata.weapon]
     local ammo = weapon and ItemList[weapon.ammoname]
     local rounds = ammo and math.tointeger(metadata.ammo)
     local count = math.tointeger(slot.count)
@@ -264,7 +270,10 @@ function Items.Metadata(inv, item, metadata, count)
     local ammoLabel = PockitMagazines.ammoLabel(metadata.type)
     if ammoLabel then metadata.label = ('%s / %s'):format(item.label, ammoLabel) end
   end
-	if PockitMagazines and item.weapon then PockitMagazines.migrate(item, metadata) end
+	if PockitMagazines then
+		if item.weapon then PockitMagazines.migrate(item, metadata) end
+		if item.magazine then PockitMagazines.refreshItem(item, metadata, Items) end
+	end
 	return metadata, count
 end
 
@@ -323,8 +332,11 @@ function Items.CheckMetadata(metadata, item, name, ostime)
 	end
 
 	local migrated = PockitMagazines and item.weapon and PockitMagazines.migrate(item, metadata)
-	if PockitMagazines and item.name == PockitMagazines.item then
-		migrated = PockitMagazines.refreshLowGradeDescription(metadata, Items)
+	if PockitMagazines and item.magazine then
+		migrated = PockitMagazines.refreshItem(item, metadata, Items)
+	elseif item.name == 'pokit_magazine_pouch' and metadata.label == '低級弾薬ポーチ' then
+		metadata.label = item.label
+		migrated = true
 	end
 	return metadata, migrated
 end

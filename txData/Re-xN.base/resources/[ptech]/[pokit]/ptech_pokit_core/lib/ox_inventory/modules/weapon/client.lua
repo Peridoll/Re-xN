@@ -85,7 +85,11 @@ function Weapon.Equip(item, data, noWeaponAnim)
 	SetWeaponsNoAutoswap(true)
 	if Magazines then SetWeaponsNoAutoreload(Magazines.supports(data.name)) end
 	SetPedAmmo(playerPed, data.hash, ammo)
-	SetTimeout(0, function() RefillAmmoInstantly(playerPed) end)
+	if magazine then
+		SetAmmoInClip(playerPed, data.hash, ammo)
+	else
+		SetTimeout(0, function() RefillAmmoInstantly(playerPed) end)
+	end
 
 	if item.group == `GROUP_PETROLCAN` or item.group == `GROUP_FIREEXTINGUISHER` then
 		item.metadata.ammo = item.metadata.durability
@@ -108,8 +112,8 @@ function Weapon.Disarm(currentWeapon, noAnim)
 			and GetSelectedPedWeapon(cache.ped) == currentWeapon.hash then
 			local revision = magazine and magazine.revision
 			if currentWeapon.pockitReloadPending ~= nil then revision = currentWeapon.pockitReloadPending or nil end
-			TriggerServerEvent('ox_inventory:updateWeapon', 'ammo',
-				GetAmmoInPedWeapon(cache.ped, currentWeapon.hash), false, nil, revision)
+			local rounds = magazine and Magazines.loadedRounds(currentWeapon) or GetAmmoInPedWeapon(cache.ped, currentWeapon.hash)
+			TriggerServerEvent('ox_inventory:updateWeapon', 'ammo', rounds, false, nil, revision)
 		end
 		currentWeapon.timer = nil
 

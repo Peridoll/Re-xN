@@ -30,8 +30,7 @@ server_scripts {
 
 ui_page 'lib/chat/dist/ui.html'
 files {
-  'web/chat-completion.js',
-  'web/chat-completion.css',
+  'web/chat-lifecycle.js',
   'lib/chat/dist/*',
   'lib/chat/html/vendor/*.css',
   'lib/chat/html/vendor/fonts/*.woff2',

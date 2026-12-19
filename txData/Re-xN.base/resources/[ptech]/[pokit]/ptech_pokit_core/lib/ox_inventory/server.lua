@@ -35,6 +35,7 @@ do
         count > 9007199254740991 or type(slot) ~= 'number' or slot < 1 or slot > inv.slots or slot % 1 ~= 0 then
       return { ok = false }
     end
+    if PockitMagazines and PockitMagazines.isLegacyClip(item.name) then return { ok = false } end
 
     local target = inv.items[slot]
     if target and (target.name ~= item.name or not target.stack) then return { ok = false } end
@@ -376,6 +377,17 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
 
     if not left then return end
 
+    local ammoPouchSlot
+    if StorageWindowEnabled and invType == 'container' and type(data) == 'number' then
+        local rules = StorageEquipmentRules
+        local entry = left.items[data]
+        if entry and (entry.name == 'pokit_magazine_pouch' or rules and rules.isAmmoPouchItem(entry)) then
+            if not switching or not rules or Inventory.IsEquipped(left, entry) ~= 'ammoPouch' or
+                not rules.hasEquippedFirearm(left.items, left.owner) then return false end
+            ammoPouchSlot = data
+        end
+    end
+
     if switching then
         if left.open ~= switching.from then return false end
     else
@@ -575,7 +587,8 @@ local function openInventory(source, invType, data, ignoreSecurityChecks, switch
         items = right.items,
         coords = closestCoords or right.coords,
         distance = right.distance,
-        instance = right.instance
+        instance = right.instance,
+        ammoPouchSlot = ammoPouchSlot
     }
 end
 

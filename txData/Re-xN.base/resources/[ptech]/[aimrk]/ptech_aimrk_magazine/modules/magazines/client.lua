@@ -113,9 +113,17 @@ function Magazines.applyClip(weapon, before)
   end
 end
 
+function Magazines.loadedRounds(weapon)
+  local ped = cache.ped
+  local total = GetAmmoInPedWeapon(ped, weapon.hash)
+  local rounds = math.min(Magazines.rounds(weapon.metadata.ammo), Magazines.rounds(total))
+  local hasClip, inClip = GetAmmoInClip(ped, weapon.hash)
+  return hasClip and math.min(rounds, Magazines.rounds(inClip)) or rounds
+end
+
 function Magazines.requestSwap(weapon, mode, entry)
   local before = weapon.metadata
-  local rounds = GetAmmoInPedWeapon(cache.ped, weapon.hash)
+  local rounds = Magazines.loadedRounds(weapon)
   local done, updated = lib.callback.await('ptech_pokit_weapon:swapMagazine', false, weapon.slot,
     before.pockitMagazine and before.pockitMagazine.revision, rounds, entry and entry.slot, mode or 'auto',
     entry and Magazines.selection(entry))

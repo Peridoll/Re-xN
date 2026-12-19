@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>Nexory コマンド入力</title>
+  <link href="chat-completion.css" rel="stylesheet">
+  <link href="function-notes.css" rel="stylesheet">
+  <script src="chat-completion.js" defer></script>
+  <script src="function-notes.js" defer></script>
+</head>
+<body>
+  <div class="pager-dock">
+    <form id="nexory-pager" aria-label="Nexory コマンド入力" hidden>
+      <div class="pager-top">
+        <span class="pager-brand" aria-hidden="true">NEXORY COMMAND</span>
+        <span class="pager-led" aria-hidden="true"></span>
+      </div>
+      <div class="pager-bezel">
+        <div class="pager-lcd">
+          <input id="pager-command" type="text" aria-label="コマンド" aria-describedby="pager-candidate"
+            autocomplete="off" spellcheck="false" autocapitalize="off">
+          <div class="pager-preview" aria-live="polite">
+            <span id="pager-candidate"></span>
+            <span id="pager-count" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+      <div class="pager-keys" aria-hidden="true">
+        <span><kbd>↑ ↓</kbd> 履歴</span>
+        <span><kbd>↓</kbd> 長押しでコマンド帳</span>
+        <span><kbd>Tab</kbd> 候補</span>
+        <span><kbd>Enter</kbd> 実行</span>
+        <span><kbd>Esc</kbd> 閉じる</span>
+      </div>
+    </form>
+    <div class="pager-notes">
+      <section id="pager-admin-book" class="pager-note pager-admin-note" aria-label="管理コマンド" hidden>
+        <div class="pager-book-header">
+          <strong>管理コマンド</strong>
+          <span>↓ 末尾から戻る</span>
+        </div>
+        <ul id="pager-admin-list" class="pager-book-list"></ul>
+      </section>
+      <section id="pager-book" class="pager-note" aria-label="コマンド帳" hidden>
+        <div class="pager-book-header">
+          <strong>コマンド帳</strong>
+          <span>↑ ↓ 選択 · Enter 入力</span>
+        </div>
+        <ul id="pager-book-list" class="pager-book-list"></ul>
+        <div id="pager-admin-hint" class="pager-book-hint" hidden>先頭で ↑ 長押し · 管理コマンド</div>
+      </section>
+    </div>
+  </div>
+  <div id="function-notes" hidden>
+    <section class="function-notebook" role="dialog" aria-modal="true" aria-labelledby="function-notes-heading">
+      <header class="function-notes-header">
+        <h1 id="function-notes-heading">関数メモ帳</h1>
+        <button type="button" id="function-close">閉じる <kbd>Esc</kbd></button>
+      </header>
+      <section id="function-list-view" class="function-notes-view" aria-label="メモ一覧">
+        <ul id="function-list"></ul>
+        <div class="function-actions">
+          <button type="button" id="function-new">新規メモ</button>
+          <button type="button" id="function-run" class="function-primary">実行</button>
+          <button type="button" id="function-edit">編集</button>
+          <button type="button" id="function-delete">削除</button>
+        </div>
+        <div id="function-delete-check" class="function-actions" hidden>
+          <span id="function-delete-label"></span>
+          <button type="button" id="function-delete-cancel">やめる</button>
+          <button type="button" id="function-delete-confirm" class="function-danger">削除する</button>
+        </div>
+      </section>
+      <form id="function-edit-view" class="function-notes-view" hidden>
+        <label for="function-title">メモ名</label>
+        <input id="function-title" required maxlength="120" autocomplete="off">
+        <label for="function-source">コード</label>
+        <textarea id="function-source" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        <details class="function-example">
+          <summary>書式例</summary>
+          <pre>input nexory_chat
+nexory_chat.keybind = "q"
+
+bool isAdmin = isAdmin()
+if (isAdmin) {
+  if (isRideTheCar()) {
+    runCommand("dv")
+  } else {
+    runCommand("car shinobi")
+  }
+}</pre>
+          <p>キー割り当てが要らないときは先頭の2行を省く。キーは英数字1文字。</p>
+        </details>
+        <div class="function-actions">
+          <button type="button" id="function-back">一覧へ戻る</button>
+          <button type="submit" class="function-primary">保存</button>
+        </div>
+      </form>
+      <p id="function-status" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</body>
+</html>

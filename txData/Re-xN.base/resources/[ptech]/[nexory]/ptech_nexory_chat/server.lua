@@ -2,6 +2,13 @@ local event = 'ptech_nexory_chat:'
 local inventoryResources = { 'ptech_pokit_core', 'ox_inventory' }
 local lastRequest = {}
 local itemCatalogs = {}
+local managerCommands = { resource_manager = true, resourcemanager = true }
+local consoleCommands = { ptech_resources_boot = true, ptech_resources_prepare = true, say = true }
+
+RegisterCommand('create_function', function(player)
+  if player < 1 then return end
+  TriggerClientEvent(event .. 'openFunctionNotes', player)
+end, false)
 
 local function acceptRequest(player, action, requestId, interval)
   if player < 1 or type(requestId) ~= 'number' or requestId % 1 ~= 0 or requestId < 1 then return false end
@@ -24,6 +31,37 @@ local function canGiveItems(player)
   end
   return false
 end
+
+RegisterNetEvent(event .. 'requestFunctionAdmin', function(requestId)
+  local player = source
+  if not acceptRequest(player, 'functionAdmin', requestId, 250) then return end
+
+  TriggerClientEvent(event .. 'functionAdmin', player, requestId, IsPlayerAceAllowed(player, 'admin'))
+end)
+
+RegisterNetEvent(event .. 'requestCommandAccess', function(requestId)
+  local player = source
+  if not acceptRequest(player, 'commandAccess', requestId) then return end
+
+  local access = {}
+  local permissions = 'ptech_nexory_permissions'
+  local canViewManager = GetResourceState(permissions) == 'started'
+    and exports[permissions]:IsAllowed(player, 'ptech.resourcemanager.view')
+
+  for _, command in ipairs(GetRegisteredCommands()) do
+    local name = command.name:lower()
+    if name:match('^[%w_.+%-]+$') and not name:match('^[+%-]') then
+      local ace = 'command.' .. command.name
+      if consoleCommands[name] or not IsPlayerAceAllowed(player, ace) or (managerCommands[name] and not canViewManager) then
+        access['/' .. name] = 'hidden'
+      elseif managerCommands[name] or not IsPrincipalAceAllowed('builtin.everyone', ace) then
+        access['/' .. name] = 'admin'
+      end
+    end
+  end
+
+  TriggerClientEvent(event .. 'commandAccess', player, requestId, access)
+end)
 
 local function readItems()
   for _, resource in ipairs(inventoryResources) do

@@ -226,13 +226,14 @@ local function mergeCommands(name, all, result)
   local data = result.data
   local localEntries, localNames = {}, {}
   local help = data.help or {}
+  local access = data.commandAccess or {}
   for _, entry in ipairs(commands.listed(not all and name or nil)) do
     local key = entry.name:lower()
     if type(entry.resource) == 'string' and GetResourceState(entry.resource) == 'started' then
       localEntries[#localEntries + 1] = {
         name = entry.name, resource = entry.resource, scope = 'client', arity = entry.arity,
         help = (help[entry.resource] or {})[key] or commandHelp[key],
-        allowed = data.canOperate and IsAceAllowed('command.' .. entry.name)
+        allowed = access[entry.resource] == true and IsAceAllowed('command.' .. entry.name)
       }
       localNames[key] = true
     end
@@ -272,6 +273,32 @@ local function commandRun(data, callback)
   end)
 end
 
+local function useMapPoint(data, callback)
+  local current = viewSession
+  sendRequest('mapAction', { name = data.name, operation = data.operation, point = data.point }, function(result)
+    if not result.ok then return callback(result) end
+    if not opened or viewSession ~= current then
+      return callback({ ok = false, error = '画面を開き直してください。' })
+    end
+    local point = result.data
+    if data.operation == 'mark' then
+      SetNewWaypoint(point.x, point.y)
+    else
+      local player = PlayerId()
+      local ped = PlayerPedId()
+      if IsPlayerTeleportActive() or IsPlayerSwitchInProgress() or IsEntityDead(ped) then
+        return callback({ ok = false, error = '今はテレポートできません。' })
+      end
+      if IsPedInAnyVehicle(ped, false) then
+        return callback({ ok = false, error = '車両から降りてテレポートしてください。' })
+      end
+      local z = point.kind == 'interior' and point.z + 1.0 or point.z
+      StartPlayerTeleport(player, point.x, point.y, z, GetEntityHeading(ped), false, point.kind == 'nearby', true)
+    end
+    callback({ ok = true, data = true })
+  end)
+end
+
 RegisterNUICallback('request', function(data, callback)
   if not opened then
     callback({ ok = false, error = '画面を開き直してください。' })
@@ -279,6 +306,7 @@ RegisterNUICallback('request', function(data, callback)
   end
   local payload = type(data.payload) == 'table' and data.payload or {}
   if data.action == 'commandRun' then return commandRun(payload, callback) end
+  if data.action == 'mapAction' then return useMapPoint(payload, callback) end
   sendRequest(data.action, payload, function(result)
     if data.action == 'commands' and result.ok then result = mergeCommands(payload.name, payload.all == true, result) end
     callback(result)

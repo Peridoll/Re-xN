@@ -43,19 +43,19 @@ local catalog = {
   }
 }
 
-function registry.list(player, resource, canOperate, all)
+function registry.list(player, resource, allowed, all)
   local entries = {}
   for _, entry in ipairs(registry.listed(not all and resource or nil)) do
     if type(entry.resource) == 'string' and GetResourceState(entry.resource) == 'started' then
       local note = (catalog[entry.resource] or {})[entry.name:lower()]
       entries[#entries + 1] = {
         name = entry.name, resource = entry.resource, arity = entry.arity, scope = 'server', help = note,
-        allowed = canOperate and not (note and note.consoleOnly)
+        allowed = allowed[entry.resource] == true and not (note and note.consoleOnly)
           and IsPlayerAceAllowed(player, 'command.' .. entry.name)
       }
     end
   end
-  return { entries = entries, help = all and catalog or { [resource] = catalog[resource] }, canOperate = canOperate }
+  return { entries = entries, help = all and catalog or { [resource] = catalog[resource] }, commandAccess = allowed }
 end
 
 function registry.authorize(player, resource, name, scope)

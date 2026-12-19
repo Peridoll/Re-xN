@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "roles": {
+    "resource_manager_view": {
+      "ace": "ptech.resourcemanager.view",
+      "grants": [
+        {
+          "action": "ptech.resourcemanager.view"
+        }
+      ]
+    },
+    "resource_manager_operator": {
+      "ace": "ptech.resourcemanager.operate",
+      "grants": [
+        {
+          "action": "ptech.resourcemanager.start"
+        },
+        {
+          "action": "ptech.resourcemanager.stop"
+        },
+        {
+          "action": "ptech.resourcemanager.restart"
+        },
+        {
+          "action": "ptech.resourcemanager.refresh"
+        },
+        {
+          "action": "ptech.resourcemanager.command"
+        }
+      ]
+    },
+    "resource_manager_configurator": {
+      "ace": "ptech.resourcemanager.configure",
+      "grants": [
+        {
+          "action": "ptech.resourcemanager.startup"
+        },
+        {
+          "action": "ptech.resourcemanager.configure"
+        }
+      ]
+    }
+  }
+}

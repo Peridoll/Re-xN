@@ -1,6 +1,8 @@
 'use strict';
 
 const http = require('node:http');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { createHash, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
 
@@ -73,6 +75,30 @@ function catalogLabel(entry) {
   return label;
 }
 
+function outfitView({ pieces_json, ...outfit }) {
+  try {
+    const pieces = JSON.parse(pieces_json);
+    return { ...outfit, pieces: Array.isArray(pieces) ? pieces : [] };
+  } catch {
+    return { ...outfit, pieces: [] };
+  }
+}
+
+function loadWebAssets() {
+  const assets = new Map();
+  for (const [name, type] of Object.entries({
+    'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript',
+  })) {
+    const contents = typeof GetCurrentResourceName === 'function'
+      ? LoadResourceFile(GetCurrentResourceName(), 'web/' + name)
+      : readFileSync(join(__dirname, 'web', name));
+    if (contents == null) throw new Error('Missing Wardrobe web asset: ' + name);
+    assets.set('/' + name, { contents, type });
+  }
+  assets.set('/', assets.get('/index.html'));
+  return assets;
+}
+
 async function readBody(req) {
   if (!(req.headers['content-type'] || '').startsWith('application/json')) {
     throw new RequestError(415, 'JSONを送信してください。');
@@ -121,7 +147,9 @@ async function resolvePieces(db, model, picks) {
   });
 }
 
-function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKey }) {
+function createWardrobeApi({ origin, localOrigin, db = query, passwordDerivation = passwordKey }) {
+  const assets = loadWebAssets();
+  const addresses = [origin, localOrigin].filter(Boolean).map(value => new URL(value));
   const sessions = new Map();
   const attempts = new Map();
   let activePasswordChecks = 0;
@@ -191,8 +219,19 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
     return { key, id: session.id };
   }
 
+  async function saveOutfit(account, label, model, piecesJson) {
+    const result = await db(
+      'INSERT IGNORE INTO pokit_wardrobe_outfits (account_id, label, model, pieces_json)'
+      + ' SELECT a.id, ?, ?, ? FROM pokit_wardrobe_accounts a'
+      + ' LEFT JOIN pokit_wardrobe_outfits o ON o.account_id = a.id WHERE a.id = ? GROUP BY a.id HAVING COUNT(o.id) < 200',
+      [label, model, piecesJson, account],
+    );
+    if (result.affectedRows !== 1) throw new RequestError(409, 'コーデ名が重複しているか、200件に達しています。');
+    return { id: result.insertId };
+  }
+
   async function route(req, url) {
-    const path = url.pathname.replace(/^\/wardrobe(?=\/)/, '');
+    const path = url.pathname.replace(/^\/wardrobe(?=\/)/, '').replace(/^\/api(?=\/)/, '');
     const method = req.method;
     if (method === 'POST' && (path === '/register' || path === '/login')) {
       rateLimit('auth-requests', 180, 60000);
@@ -215,6 +254,12 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
       if (result.affectedRows !== 1) throw new RequestError(409, 'ゲームアカウントと連携済みです。');
       return { code, expiresIn: 600 };
     }
+    if (path === '/state' && method === 'GET') {
+      const [account] = await db(
+        'SELECT game_hash IS NOT NULL AS linked FROM pokit_wardrobe_accounts WHERE id = ?', [session.id],
+      );
+      return { linked: Number(account?.linked) === 1 };
+    }
     if (path === '/catalog' && method === 'GET') {
       const model = url.searchParams.get('model');
       const slot = url.searchParams.get('slot');
@@ -224,7 +269,7 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
         throw new RequestError(400, 'カタログの絞り込み条件が無効です。');
       }
       const items = await db(
-        'SELECT id, model, slot, collection, drawable, textures, label, category, image_url'
+        'SELECT id, model, slot, component, collection, drawable, textures, label, category, image_url'
         + ' FROM pokit_clothing_catalog WHERE active = 1 AND model = ? AND slot = ? AND id > ?'
         + ' AND (? = \'\' OR LOCATE(?, CONCAT_WS(\' \', label, category, collection, drawable)) > 0)'
         + ' ORDER BY id LIMIT 51',
@@ -240,20 +285,39 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
         'SELECT id, label, model, pieces_json FROM pokit_wardrobe_outfits WHERE account_id = ? ORDER BY id DESC LIMIT 200',
         [session.id],
       );
-      return { outfits: outfits.map(({ pieces_json, ...outfit }) => ({ ...outfit, pieces: JSON.parse(pieces_json) })) };
+      return { outfits: outfits.map(outfitView) };
     }
     if (path === '/outfits' && method === 'POST') {
       const body = await readBody(req);
       const label = parseLabel(body.label);
       const pieces = await resolvePieces(db, body.model, body.picks);
-      const result = await db(
-        'INSERT IGNORE INTO pokit_wardrobe_outfits (account_id, label, model, pieces_json)'
-        + ' SELECT a.id, ?, ?, ? FROM pokit_wardrobe_accounts a'
-        + ' LEFT JOIN pokit_wardrobe_outfits o ON o.account_id = a.id WHERE a.id = ? GROUP BY a.id HAVING COUNT(o.id) < 200',
-        [label, body.model, JSON.stringify(pieces), session.id],
+      return saveOutfit(session.id, label, body.model, JSON.stringify(pieces));
+    }
+    if (path === '/outfits/import' && method === 'POST') {
+      const body = await readBody(req);
+      const code = typeof body.code === 'string' ? body.code.trim().toLowerCase() : '';
+      if (!/^rw-[0-9a-f]{24}$/.test(code)) throw new RequestError(400, 'コーデコードの形式を確認してください。');
+      const label = parseLabel(body.label);
+      const [outfit] = await db(
+        'SELECT o.model, o.pieces_json FROM pokit_wardrobe_codes c'
+        + ' JOIN pokit_wardrobe_outfits o ON o.id = c.outfit_id'
+        + ' WHERE c.code_hash = ? AND c.expires_at > CURRENT_TIMESTAMP', [hash(code)],
       );
-      if (result.affectedRows !== 1) throw new RequestError(409, 'コーデ名が重複しているか、200件に達しています。');
-      return { id: result.insertId };
+      if (!outfit) throw new RequestError(404, 'コーデコードが無効か、期限が切れています。');
+      return saveOutfit(session.id, label, outfit.model, outfit.pieces_json);
+    }
+    const publish = /^\/outfits\/([1-9][0-9]{0,9})\/code$/.exec(path);
+    if (publish && method === 'POST') {
+      const code = 'rw-' + randomBytes(12).toString('hex');
+      const result = await db(
+        'INSERT INTO pokit_wardrobe_codes (outfit_id, code_hash, expires_at)'
+        + ' SELECT id, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 7 DAY) FROM pokit_wardrobe_outfits'
+        + ' WHERE id = ? AND account_id = ?'
+        + ' ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), expires_at = VALUES(expires_at)',
+        [hash(code), Number(publish[1]), session.id],
+      );
+      if (result.affectedRows === 0) throw new RequestError(404, 'コーデが見つかりません。');
+      return { code };
     }
     const match = /^\/outfits\/([1-9][0-9]{0,9})$/.exec(path);
     if (match && method === 'DELETE') {
@@ -269,11 +333,15 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
       'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8',
       Vary: 'Origin', 'X-Content-Type-Options': 'nosniff',
     };
-    if (req.headers.origin !== origin) {
+    const requestOrigin = req.headers.origin;
+    const knownHost = addresses.some(address => address.host === req.headers.host);
+    const allowedOrigin = addresses.some(address => address.origin === requestOrigin);
+    const localRequest = addresses.some(address => address.host === req.headers.host && address.origin === localOrigin);
+    if ((!knownHost && (!origin || requestOrigin !== origin)) || (requestOrigin && !allowedOrigin)) {
       res.writeHead(403, headers).end(JSON.stringify({ error: 'このページからは利用できません。' }));
       return;
     }
-    headers['Access-Control-Allow-Origin'] = origin;
+    if (allowedOrigin) headers['Access-Control-Allow-Origin'] = requestOrigin;
     if (req.method === 'OPTIONS') {
       headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
       headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
@@ -281,7 +349,26 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
       return;
     }
     try {
-      const data = await route(req, new URL(req.url, 'http://localhost'));
+      const url = new URL(req.url, 'http://localhost');
+      const assetPath = url.pathname.replace(/^\/wardrobe(?=\/)/, '');
+      if (url.pathname === '/wardrobe' && req.method === 'GET') {
+        res.writeHead(302, { ...headers, Location: './wardrobe/' }).end();
+        return;
+      }
+      const asset = assets.get(assetPath);
+      if (asset && (req.method === 'GET' || req.method === 'HEAD')) {
+        res.writeHead(200, {
+          ...headers,
+          'Content-Type': asset.type + '; charset=utf-8',
+          'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+          'Referrer-Policy': 'no-referrer',
+        }).end(req.method === 'HEAD' ? undefined : asset.contents);
+        return;
+      }
+      if (!requestOrigin && localRequest && req.method !== 'GET') {
+        throw new RequestError(403, 'このページからは利用できません。');
+      }
+      const data = await route(req, url);
       res.writeHead(200, headers).end(JSON.stringify(data));
     } catch (error) {
       const known = error instanceof RequestError;
@@ -294,14 +381,16 @@ function createWardrobeApi({ origin, db = query, passwordDerivation = passwordKe
 }
 
 if (typeof GetCurrentResourceName === 'function') {
-  const port = Number(GetConvar('pokit_wardrobe_port', '0'));
-  const origin = GetConvar('pokit_wardrobe_origin', '');
+  const port = Number(GetConvar('pokit_wardrobe_port', '8787'));
+  const configuredOrigin = GetConvar('pokit_wardrobe_origin', '');
   let originUrl;
-  try { originUrl = new URL(origin); } catch {}
-  if (asInteger(port, 1024, 65535) && originUrl?.protocol === 'https:' && originUrl.origin === origin) {
-    const server = createWardrobeApi({ origin });
+  try { originUrl = new URL(configuredOrigin); } catch {}
+  if (asInteger(port, 1024, 65535)) {
+    const origin = originUrl?.protocol === 'https:' && originUrl.origin === configuredOrigin ? configuredOrigin : undefined;
+    const localOrigin = 'http://127.0.0.1:' + port;
+    const server = createWardrobeApi({ origin, localOrigin });
     server.on('error', error => console.error('[Robelle Wardrobe] Web listener error:', error.code));
-    server.listen(port, '127.0.0.1', () => console.log('[Robelle Wardrobe] Web API listening on loopback port', port));
+    server.listen(port, '127.0.0.1', () => console.log('[Robelle Wardrobe] Web app: ' + localOrigin + '/wardrobe/'));
     on('onResourceStop', resource => {
       if (resource === GetCurrentResourceName()) {
         server.close();
@@ -309,7 +398,7 @@ if (typeof GetCurrentResourceName === 'function') {
       }
     });
   } else {
-    console.log('[Robelle Wardrobe] Web API disabled. Set HTTPS origin and loopback port to enable.');
+    console.log('[Robelle Wardrobe] Web app disabled. Set a loopback port from 1024 to 65535 to enable.');
   }
 } else {
   module.exports = { createWardrobeApi };

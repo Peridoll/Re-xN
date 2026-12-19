@@ -34,8 +34,11 @@
       <div id="resource-browser" class="browser">
         <div class="location-bar" data-ptech-ui="divider">
           <nav id="breadcrumbs" aria-label="現在のフォルダ"></nav>
-          <input id="search" type="search" data-ptech-ui="control" aria-label="リソースを検索"
-            placeholder="全リソースを検索" autocomplete="off" spellcheck="false">
+          <div class="resource-finder">
+            <input id="search" type="search" data-ptech-ui="control" aria-label="リソースを検索"
+              placeholder="全リソースを検索" autocomplete="off" spellcheck="false">
+            <button id="hidden-resources" type="button" data-ptech-ui="control">非表示一覧</button>
+          </div>
         </div>
         <section class="directory-contents" aria-label="フォルダの内容">
           <p id="startup-notice" role="alert" hidden>startup.json が外部で変更されました。右上の「更新」を押して、最新の自動起動設定を読み込んでください。</p>
@@ -58,10 +61,23 @@
           <p id="detail-placeholder" hidden>表示できるリソースがありません。</p>
           <aside id="resource-detail" class="resource-detail" aria-labelledby="detail-name" hidden>
             <header class="detail-header" data-ptech-ui="divider">
-              <h2 id="detail-name" tabindex="-1"></h2>
+              <div class="detail-heading">
+                <h2 id="detail-name" tabindex="-1"></h2>
+                <small id="detail-original" class="original-name" hidden></small>
+              </div>
+              <button id="detail-refresh" class="icon-button pencil-button" type="button" data-ptech-ui="control"
+                aria-label="このリソースの説明と座標を再読込">
+                <span class="toolbar-icon refresh-icon" aria-hidden="true"></span>
+              </button>
             </header>
             <div class="detail-body">
               <div id="detail-actions" class="resource-actions" role="group" aria-label="リソース操作"></div>
+              <section id="map-locations" aria-labelledby="map-title" hidden>
+                <h3 id="map-title">MLOの座標</h3>
+                <p id="map-notice"></p>
+                <ul id="map-points"></ul>
+                <p id="map-feedback" role="status"></p>
+              </section>
               <div class="note-stack">
                 <span class="note-tape" aria-hidden="true"></span>
                 <p id="detail-description" class="note-sheet"></p>
@@ -145,6 +161,29 @@
     <div id="context-menu" role="menu" tabindex="-1" hidden>
       <button id="context-option" type="button" role="menuitem" data-ptech-ui="control"></button>
     </div>
+
+    <dialog id="resource-name-dialog" data-ptech-ui="panel" aria-labelledby="resource-name-title">
+      <form id="resource-name-form">
+        <h2 id="resource-name-title">リソースの表示名</h2>
+        <input id="resource-name-input" type="text" aria-label="リソースの表示名" data-ptech-ui="control"
+          maxlength="64" autocomplete="off" autofocus>
+        <div class="dialog-actions">
+          <button id="resource-name-reset" type="button" data-ptech-ui="control">元の名前に戻す</button>
+          <button id="resource-name-cancel" type="button" data-ptech-ui="control">キャンセル</button>
+          <button class="primary" type="submit" data-ptech-ui="control">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="hidden-dialog" data-ptech-ui="panel" aria-labelledby="hidden-title">
+      <h2 id="hidden-title">非表示のリソース</h2>
+      <p id="hidden-empty">非表示にしたリソースはありません。</p>
+      <ul id="hidden-list"></ul>
+      <p id="hidden-status" role="status"></p>
+      <form method="dialog" class="dialog-actions">
+        <button id="hidden-close" type="submit" data-ptech-ui="control" autofocus>閉じる</button>
+      </form>
+    </dialog>
 
     <dialog id="folder-name-dialog" data-ptech-ui="panel" aria-labelledby="folder-name-title">
       <form id="folder-name-form">

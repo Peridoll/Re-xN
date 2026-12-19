@@ -1,4 +1,5 @@
 local settings = require 'modules.equipment.config'
+local Items = require 'modules.items.shared'
 local Equipment = { slots = settings.slots, holdMs = settings.holdMs, byId = {} }
 
 local maxExtraRows = 0
@@ -55,18 +56,35 @@ function Equipment.isHandSlot(id)
   return slot and slot.kind == 'hand'
 end
 
+function Equipment.hasEquippedFirearm(entries, owner)
+  for _, entry in pairs(entries or {}) do
+    local mark = entry.metadata and entry.metadata.pockitEquipment
+    if type(mark) == 'table' and Equipment.isHandSlot(mark.id) and (entry.count or 0) > 0 and
+        (owner == nil or mark.owner == owner) then
+      local item = Items[entry.name]
+      local ammo = item and item.weapon and not item.throwable and Items[item.ammoname]
+      if ammo and ammo.ammo then return true end
+    end
+  end
+  return false
+end
+
 function Equipment.ammoRows(entries, owner)
-  local rows = Equipment.extraAmmoRows(entries, owner)
+  local extraRows = Equipment.extraAmmoRows(entries, owner)
+  local handRows = 0
   local hands = {}
   for _, entry in pairs(entries or {}) do
     local mark = entry.metadata and entry.metadata.pockitEquipment
     if type(mark) == 'table' and Equipment.isHandSlot(mark.id) and (entry.count or 0) > 0 and
-        not hands[mark.id] and (owner == nil or mark.owner == owner) then
-      hands[mark.id] = true
-      rows = rows + 1
+        (owner == nil or mark.owner == owner) then
+      if Equipment.hands(Items[entry.name]) == 2 then return extraRows + 1 end
+      if not hands[mark.id] then
+        hands[mark.id] = true
+        handRows = handRows + 1
+      end
     end
   end
-  return rows
+  return extraRows + handRows
 end
 
 function Equipment.available(id, ammoRows)

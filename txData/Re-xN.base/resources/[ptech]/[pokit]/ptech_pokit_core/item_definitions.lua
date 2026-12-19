@@ -25,7 +25,7 @@ local function read(owner, path)
   assert(type(path) == 'string' and path:match('^[%w_./%-]+%.lua$') and
     path:sub(1, 1) ~= '/' and not path:find('..', 1, true), 'Use a resource-relative .lua path')
   local source = assert(LoadResourceFile(owner, path), 'Definition file could not be read')
-  local env = { vec = vec, vec2 = vec2, vec3 = vec3, vec4 = vec4, vector2 = vector2, vector3 = vector3, vector4 = vector4, quat = quat, joaat = joaat }
+  local env = { vec = vec, vec2 = vec2, vec3 = vec3, vec4 = vec4, vector2 = vector2, vector3 = vector3, vector4 = vector4, quat = quat, joaat = joaat, pairs = pairs }
   local chunk = assert(load(source, ('@@%s/%s'):format(owner, path), 't', env))
   local data = chunk()
   assert(type(data) == 'table', 'Definition file must return a table')

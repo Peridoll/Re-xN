@@ -85,7 +85,7 @@ function Grid.apply(item, name, isWeapon)
     settings = weapons.weapons and weapons.weapons[name]
     defaults = item.throwable and weapons.throwables or weapons.defaults
   else
-    settings = config.items[name]
+    settings = config.items[name] or item.magazine and config.magazine
   end
   if not settings and not defaults and not isWeapon then return end
   settings, defaults = settings or {}, defaults or config.defaults

@@ -22,3 +22,12 @@ CREATE TABLE IF NOT EXISTS pokit_wardrobe_outfits (
   CONSTRAINT pokit_wardrobe_outfits_account_fk
     FOREIGN KEY (account_id) REFERENCES pokit_wardrobe_accounts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pokit_wardrobe_codes (
+  outfit_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  code_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  expires_at DATETIME NOT NULL,
+  UNIQUE KEY (code_hash),
+  CONSTRAINT pokit_wardrobe_codes_outfit_fk
+    FOREIGN KEY (outfit_id) REFERENCES pokit_wardrobe_outfits(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

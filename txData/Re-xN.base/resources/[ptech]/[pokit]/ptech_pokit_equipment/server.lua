@@ -38,8 +38,8 @@ return function(Inventory, Items, GetLocks)
 
   local function syncEquipment(inv, changes)
     inv.changed = true
-    if server.syncInventory then server.syncInventory(inv) end
     inv:syncSlotsWithClients(changes, true)
+    if server.syncInventory then server.syncInventory(inv) end
   end
 
   local function assign(source, id, slot, remove, destination)
@@ -56,6 +56,7 @@ return function(Inventory, Items, GetLocks)
       if Equipment.byId[id].kind == 'hand' and destination == nil then return false end
     else
       if type(slot) ~= 'number' or slot % 1 ~= 0 or slot < 1 or slot > inv.slots then return false end
+      if id == 'ammoPouch' and not Equipment.hasEquippedFirearm(inv.items, inv.owner) then return false end
       entry = inv.items[slot]
       if not Equipment.available(id, Equipment.ammoRows(inv.items, inv.owner)) or not accepts(id, entry) then return false end
       if entry == previous then return true end

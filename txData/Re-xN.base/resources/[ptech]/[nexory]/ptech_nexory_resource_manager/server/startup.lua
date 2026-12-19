@@ -11,6 +11,7 @@ end
 
 local protected = {
   [manager] = true,
+  ptech_nexory_permissions = true,
   oxmysql = true,
   ox_inventory = true,
   qbx_core = true,

@@ -465,7 +465,7 @@ function PokitWalletContents({ name, label, count }) {
   ] });
 }
 
-function PokitWalletSlot({ slot, name, label, item }) {
+function PokitWalletSlot({ slot, name, label, item, title }) {
   const count = item?.count ?? 0;
   const [{ isDragging }, drag] = ur(() => ({
     type: "SLOT",
@@ -484,59 +484,81 @@ function PokitWalletSlot({ slot, name, label, item }) {
     ref: node => { drag(drop(node)); },
     className: "pokit-wallet-slot" + (isTarget ? " pokit-wallet-target" : ""),
     style: { opacity: isDragging ? 0.55 : 1, cursor: count > 0 ? "grab" : undefined },
-    title: slot === -1 ? "クリックで銀行残高。ドラッグで現金を出し入れ" : "ドラッグで汚れた金を出し入れ",
+    title,
     children: z.jsx(PokitWalletContents, { name, label, count }),
   });
 }
 
 function PokitWallet({ inventory }) {
   const balances = inventory.wallet;
+  const cash = balances?.[-1];
   const dirtyMoney = balances?.[-2];
   const hasDirtyMoney = (dirtyMoney?.count ?? 0) > 0 ||
     inventory.items.some(item => item?.name === "black_money" && item.slot > 0 && item.count > 0);
-  const [showBank, setShowBank] = x.useState(false);
+  const [showDirty, setShowDirty] = x.useState(false);
+  const dirtySide = hasDirtyMoney && showDirty;
   const [bankBalance, setBankBalance] = x.useState();
   const bankRevision = x.useRef(0);
-  eu("pockitStorageWindow:bankBalance", balance => {
-    bankRevision.current++;
-    setBankBalance(balance);
-  });
 
-  function flipWallet() {
-    setShowBank(!showBank);
-    if (showBank) return;
+  function refreshBankBalance() {
     const revision = ++bankRevision.current;
     void Sl("pockitStorageWindowBankBalance", {}).then(result => {
       if (bankRevision.current === revision) setBankBalance(result?.bank);
     }).catch(() => {});
   }
 
+  x.useEffect(() => {
+    refreshBankBalance();
+    return () => { bankRevision.current++; };
+  }, []);
+  x.useEffect(() => {
+    if (!hasDirtyMoney) setShowDirty(false);
+  }, [hasDirtyMoney]);
+  eu("setupInventory", data => {
+    if (data?.leftInventory && !data.pokitWindowSwitch) refreshBankBalance();
+  });
+  eu("closeInventory", () => setShowDirty(false));
+  eu("pockitStorageWindow:bankBalance", balance => {
+    bankRevision.current++;
+    setBankBalance(balance);
+  });
+
+  function flipWallet() {
+    if (hasDirtyMoney && !document.body.classList.contains("inv-dragging")) setShowDirty(show => !show);
+  }
+
   return z.jsxs("div", {
-    className: hasDirtyMoney ? "pokit-wallet pokit-wallet-has-dirty" : "pokit-wallet",
+    className: "pokit-wallet",
     role: "group", "aria-label": "財布",
     children: [
       z.jsx("div", {
-        className: "pokit-wallet-card", role: "button", tabIndex: 0,
-        "aria-label": showBank ? "銀行残高 " + pokitMoneyAmount(bankBalance) + "。現金を表示" : "現金 " + pokitMoneyAmount(balances?.[-1]?.count ?? 0) + "。銀行残高を表示",
-        onClick: flipWallet,
-        onKeyDown: event => {
+        className: "pokit-wallet-card",
+        role: hasDirtyMoney ? "button" : undefined,
+        tabIndex: hasDirtyMoney ? 0 : undefined,
+        "aria-label": hasDirtyMoney ? (dirtySide
+          ? "汚れた金 " + pokitMoneyAmount(dirtyMoney?.count ?? 0) + "。現金を表示"
+          : "現金 " + pokitMoneyAmount(cash?.count ?? 0) + "。汚れた金ポーチを表示") : undefined,
+        onClick: hasDirtyMoney ? flipWallet : undefined,
+        onKeyDown: hasDirtyMoney ? event => {
           if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
             event.preventDefault();
             flipWallet();
           }
-        },
-        children: z.jsxs("div", { className: "pokit-wallet-plate", "data-bank": showBank, children: [
-          z.jsx("div", { className: "pokit-wallet-face pokit-wallet-front", "aria-hidden": showBank, children:
-            z.jsx(PokitWalletSlot, { slot: -1, name: "money", label: "現金", item: balances?.[-1] }),
+        } : undefined,
+        children: z.jsxs("div", { className: "pokit-wallet-plate", "data-dirty": dirtySide, children: [
+          z.jsx("div", { className: "pokit-wallet-face", "aria-hidden": dirtySide, children:
+            z.jsx(PokitWalletSlot, { slot: -1, name: "money", label: "現金", item: cash,
+              title: hasDirtyMoney ? "クリックで汚れた金ポーチ。ドラッグで現金を出し入れ" : "ドラッグで現金を出し入れ" }),
           }),
-          z.jsx("div", { className: "pokit-wallet-face pokit-wallet-back", "aria-hidden": !showBank, children:
-            z.jsx("div", { className: "pokit-wallet-slot", title: "クリックで現金を表示", children:
-              z.jsx(PokitWalletContents, { name: "bank_card", label: "銀行", count: bankBalance }),
-            }),
+          z.jsx("div", { className: "pokit-wallet-face pokit-wallet-back", "aria-hidden": !dirtySide, children:
+            z.jsx(PokitWalletSlot, { slot: -2, name: "black_money", label: "汚れた金", item: dirtyMoney,
+              title: "クリックで現金を表示。ドラッグで汚れた金を出し入れ" }),
           }),
         ] }),
       }),
-      hasDirtyMoney && z.jsx(PokitWalletSlot, { slot: -2, name: "black_money", label: "汚れた金", item: dirtyMoney }),
+      z.jsx("div", { className: "pokit-wallet-slot", title: "銀行残高 " + pokitMoneyAmount(bankBalance), children:
+        z.jsx(PokitWalletContents, { name: "bank_card", label: "銀行", count: bankBalance }),
+      }),
     ],
   });
 }

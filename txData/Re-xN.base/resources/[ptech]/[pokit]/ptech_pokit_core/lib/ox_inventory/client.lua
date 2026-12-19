@@ -155,6 +155,11 @@ local function windowKey(inv, id)
   return ('%s:%s'):format(inv, id)
 end
 
+local function isAmmoPouch(entry)
+  local rules = StorageEquipmentRules
+  return entry and (entry.name == 'pokit_magazine_pouch' or rules and rules.isAmmoPouchItem(entry))
+end
+
 local function windowState()
   if activeWindow == nil then return false end
   local tabs = {}
@@ -181,6 +186,8 @@ local function selectWindow(inv, data, right)
   activeWindow = nil
   if right == defaultInventory or inv == 'drop' then
     activeWindow = 0
+  elseif right.ammoPouchSlot then
+    activeWindow = windowKey('container', right.id)
   elseif right.id ~= nil and windowTypes[inv] then
     local vehicle = inv == 'trunk' or inv == 'glovebox'
     local key = windowKey(inv, vehicle and data.netid or right.id)
@@ -469,7 +476,7 @@ local function reopenWindow(tab)
   if inv == 'container' then
     -- A bag can move to another slot while another tab is active.
     for slot, item in pairs(PlayerData.inventory) do
-      if item.metadata and item.metadata.container == tab.id then return slot end
+      if item.metadata and item.metadata.container == tab.id and not isAmmoPouch(item) then return slot end
     end
     return
   end
@@ -545,7 +552,8 @@ local function updateNearbyWindows(coords, now)
 
   for slot, item in pairs(PlayerData.inventory) do
     local metadata = item.metadata
-    if slot >= 1 and slot <= shared.playerslots and metadata and type(metadata.container) == 'string' and type(metadata.size) == 'table' then
+    if slot >= 1 and slot <= shared.playerslots and metadata and type(metadata.container) == 'string' and
+        type(metadata.size) == 'table' and not isAmmoPouch(item) then
       local key = windowKey('container', metadata.container)
       candidates[key] = { key = key, id = metadata.container, inv = 'container', data = slot, label = metadata.label or item.label }
     end
@@ -605,6 +613,14 @@ local function refreshWindows(coords)
       end
     end
     return
+  end
+
+  if currentInventory.ammoPouchSlot and StorageEquipmentRules then
+    local entry = PlayerData.inventory[currentInventory.ammoPouchSlot]
+    local metadata = entry and entry.metadata
+    local mark = metadata and metadata.pockitEquipment
+    if type(mark) == 'table' and mark.id == 'ammoPouch' and metadata.container == currentInventory.id and
+        StorageEquipmentRules.hasEquippedFirearm(PlayerData.inventory) then return end
   end
 
   for _, tab in ipairs(windowTabs) do
@@ -722,7 +738,7 @@ local function inventoryItemData(item, count, descriptionOverride)
     buttons = buttons,
     ammoName = item.ammoname,
     ammoCapacities = ammoCapacities,
-    lowGradeMagazineCapacity = AimrkMagazines and item.name == AimrkMagazines.item and AimrkMagazines.lowGradeCapacity or nil,
+    magazine = item.magazine,
     magazineComponent = item.component and item.type == 'magazine' or nil,
     image = item.client?.image,
     originalImage = item.client?.originalImage,
@@ -983,7 +999,7 @@ local function useSlot(slot, noAnim)
 	if canUseItem(data.ammo and true) then
 		local installedMagazine = currentWeapon and currentWeapon.metadata.pockitMagazine
 		if Magazines then
-			if item.name == Magazines.item or Magazines.isLegacyClip(item.name) and
+			if data.magazine or Magazines.isLegacyClip(item.name) and
 				(item.metadata.weapon or installedMagazine or not currentWeapon) then
 				return useMagazine(item)
 			elseif currentWeapon and Magazines.supports(currentWeapon.name) and data.ammo then
@@ -1407,9 +1423,9 @@ end
 if AimrkAkimbo then
   akimbo = AimrkAkimbo({
     getItem = function(name) return Items[name] end,
-    canStay = function()
+    canStay = function(ownReloadProgress)
       return equipment and PlayerData.loaded and not PlayerData.dead and not IsPedFatallyInjured(cache.ped)
-        and client.player:get('canUseWeapons') and not invOpen and not invBusy and not usingItem
+        and client.player:get('canUseWeapons') and not invOpen and (not invBusy or ownReloadProgress) and not usingItem
         and not EnableWeaponWheel and not IsNuiFocused() and not IsPauseMenuActive()
     end,
     canDraw = function() return not lib.progressActive() and (not currentWeapon or currentWeapon.timer == 0) end,
@@ -2141,7 +2157,9 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 
 				if weaponCount > 0 then
 					SetCurrentPedWeapon(playerPed, currentWeapon.hash, true)
-					SetAmmoInClip(playerPed, currentWeapon.hash, currentWeapon.metadata.ammo)
+					if not (Magazines and currentWeapon.metadata.pockitMagazine) then
+						SetAmmoInClip(playerPed, currentWeapon.hash, currentWeapon.metadata.ammo)
+					end
 					SetPedCurrentWeaponVisible(playerPed, true, false, false, false)
 
 					weaponHash = GetSelectedPedWeapon(playerPed)
@@ -2220,15 +2238,18 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 				end
 
 				local weaponAmmo = currentWeapon.metadata.ammo
+				local magazine = Magazines and currentWeapon.metadata.pockitMagazine
+				local reloading = currentWeapon.pockitReloadPending ~= nil
 
-				if not invBusy and currentWeapon.timer ~= 0 and currentWeapon.timer < GetGameTimer() then
+				if not reloading and not invBusy and currentWeapon.timer ~= 0 and currentWeapon.timer < GetGameTimer() then
 					currentWeapon.timer = 0
 
 					if weaponAmmo then
-						local magazine = Magazines and currentWeapon.metadata.pockitMagazine
+						if magazine then weaponAmmo = Magazines.loadedRounds(currentWeapon) end
 						TriggerServerEvent('ox_inventory:updateWeapon', 'ammo', weaponAmmo, false, nil, magazine and magazine.revision)
 
-						if client.autoreload and currentWeapon.ammo and GetAmmoInPedWeapon(playerPed, currentWeapon.hash) == 0 then
+						if client.autoreload and currentWeapon.ammo and
+							(magazine and weaponAmmo or GetAmmoInPedWeapon(playerPed, currentWeapon.hash)) == 0 then
 							local weapon = currentWeapon
 							CreateThread(function() reloadFromInventory(weapon, true) end)
 						end
@@ -2237,7 +2258,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 						TriggerServerEvent('ox_inventory:updateWeapon', 'melee', currentWeapon.melee)
 						currentWeapon.melee = 0
 					end
-				elseif weaponAmmo then
+				elseif not reloading and weaponAmmo then
 					if IsPedShooting(playerPed) then
 						local currentAmmo
 						local durabilityDrain = Items[currentWeapon.name].durability
@@ -2251,7 +2272,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 								SetPedInfiniteAmmo(playerPed, false, currentWeapon.hash)
 							end
 						else
-							currentAmmo = GetAmmoInPedWeapon(playerPed, currentWeapon.hash)
+							currentAmmo = magazine and Magazines.loadedRounds(currentWeapon) or GetAmmoInPedWeapon(playerPed, currentWeapon.hash)
 
 							if currentAmmo < weaponAmmo then
 								currentAmmo = (weaponAmmo < currentAmmo) and 0 or currentAmmo

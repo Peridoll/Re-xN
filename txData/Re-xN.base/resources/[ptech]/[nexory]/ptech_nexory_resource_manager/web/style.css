@@ -328,6 +328,13 @@ button:disabled { opacity: .48; cursor: default; }
   padding: 6px 15px 9px 12px;
   min-width: 0;
 }
+.resource-finder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  min-width: 0;
+}
+#hidden-resources { white-space: nowrap; font-size: 12px; padding-inline: 6px; }
 #page-controls {
   grid-area: book;
   align-self: end;
@@ -552,6 +559,12 @@ tr[data-selected] .resource-label .resource-name {
   text-underline-position: from-font;
 }
 .resource-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.original-name {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
 .resource-folder { display: block; font-size: 11px; color: var(--muted); }
 .resource-state { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .state-dot {
@@ -593,7 +606,8 @@ tr[data-selected] .resource-label .resource-name {
   background: var(--ptech-theme-panel, var(--surface));
   box-shadow: 0 3px 9px #3c261c44;
 }
-#context-option { min-width: 125px; text-align: left; }
+#context-menu:not([hidden]) { display: grid; gap: 3px; }
+#context-menu button { min-width: 125px; text-align: left; }
 .power-area { position: relative; padding-inline: 8px; }
 .resource-actions :is(.power-button, .power-mark), .pencil-button {
   position: relative;
@@ -771,7 +785,32 @@ footer {
   background: color-mix(in srgb, var(--ptech-theme-panel, #f8f7ef) 78%, transparent);
 }
 .detail-header h2 { min-width: 0; font: 700 18px/1.4 var(--handwriting); }
+.detail-heading { min-width: 0; width: 100%; }
+#detail-refresh { flex: 0 0 auto; }
 .detail-body { min-height: 0; padding: 14px 16px; overflow-y: auto; scrollbar-width: thin; }
+#map-locations {
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+#map-title { font: 700 15px/1.4 var(--handwriting); }
+#map-points, #hidden-list { padding: 0; list-style: none; }
+#map-points li, #hidden-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#map-points li { flex-wrap: wrap; }
+.map-point-text, .hidden-resource-name { min-width: 0; flex: 1 1 132px; }
+.map-point-text strong, .hidden-resource-name strong { display: block; }
+.map-point-text small { color: var(--muted); font-size: 11px; }
+.map-point-actions { display: flex; gap: 4px; }
+.map-point-actions button { min-height: 25px; font-size: 11px; padding-inline: 5px; }
+#map-notice, #map-feedback, #hidden-status { color: var(--muted); font-size: 12px; }
+#map-feedback.error { color: var(--danger); }
 .note-stack { position: relative; padding-top: 7px; }
 .note-tape {
   position: absolute;
@@ -914,12 +953,13 @@ dialog h2 { font-size: 17px; margin-bottom: 12px; }
 #confirm-plan p { color: var(--muted); }
 #confirm-plan ul { padding-left: 20px; margin: 4px 0 12px; }
 .dialog-actions { justify-content: flex-end; margin-top: 14px; }
-#folder-name-input { width: 100%; padding: 6px 10px; }
-#folder-name-form .dialog-actions { flex-wrap: wrap; }
+#folder-name-input, #resource-name-input { width: 100%; padding: 6px 10px; }
+#folder-name-form .dialog-actions, #resource-name-form .dialog-actions { flex-wrap: wrap; }
+#hidden-list { max-height: 45vh; overflow-y: auto; scrollbar-width: thin; }
 .shortcut-binding { margin-bottom: 8px; }
 :is(#boot-error, #startup-notice, #status, .detail-header h2, #detail-status, #command-resource, #command-list-status,
     #command-feedback, dialog h2, .resource-name, .resource-folder, .resource-state, .open-folder, #command-list button,
-    #confirm-plan li, #command-parameters :is(dt, dd)) {
+    #confirm-plan li, #command-parameters :is(dt, dd), .original-name, .map-point-text strong, .hidden-resource-name strong) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

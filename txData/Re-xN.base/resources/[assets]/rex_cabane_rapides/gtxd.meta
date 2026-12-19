@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CMapParentTxds>
+  <txdRelationships>
+    <Item>
+      <parent>rex_cr_txd_ext</parent>
+      <child>rex_cr_txd_int</child>
+    </Item>
+    <Item>
+      <parent>rex_cr_txd_int</parent>
+      <child>rex_cr_txd_int2</child>
+    </Item>
+    <Item>
+      <parent>rex_cr_txd_int2</parent>
+      <child>rex_cr_txd_int3</child>
+    </Item>
+    <Item>
+      <parent>rex_cr_txd_int3</parent>
+      <child>rex_cr_txd_int4</child>
+    </Item>
+  </txdRelationships>
+</CMapParentTxds>

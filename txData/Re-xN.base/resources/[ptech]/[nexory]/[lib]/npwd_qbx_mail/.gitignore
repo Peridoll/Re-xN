@@ -1,0 +1,9 @@
+yarn-error.log
+node_modules
+dist
+/web/*
+!/web/dist/
+release
+.vscode/settings.json
+.prettierrc
+.prettierignore

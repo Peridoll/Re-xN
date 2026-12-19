@@ -3,7 +3,27 @@ local names, metadata, states, calls, handlers = {}, {}, {}, {}, {}
 local time, last, failed, denied, stored = 1000, nil, nil, {}, 'legacy'
 local fallback, lastSaved, backup, editDuringBackup
 local descriptionFile, descriptionBackup = 'description seed', nil
+local mapFile, mapRechecked
 local encoded = {}
+local manager, permissionResource = 'ptech_nexory_resource_manager', 'ptech_nexory_permissions'
+local currentResource = manager
+local policyFile, identifiers, clock = 'roles fixture', {}, 1000
+os.time = function() return clock end
+local permissionPrefix = 'ptech.resourcemanager.'
+local function grant(action, folder, resource)
+  return { action = permissionPrefix .. action, folder = folder, resource = resource }
+end
+local roles = {
+  view = { ace = permissionPrefix .. 'view', grants = { grant('view') } },
+  operate = { ace = permissionPrefix .. 'operate', grants = {
+    grant('start'), grant('stop'), grant('restart'), grant('refresh'), grant('command')
+  } },
+  configure = { ace = permissionPrefix .. 'configure', grants = { grant('startup'), grant('configure') } },
+  scoped = { members = { { identifier = 'license:scoped', expiresAt = 1100 } }, grants = {
+    grant('start', '[ptech]/[pokit]'), grant('restart', nil, 'leaf'),
+    grant('startup', nil, 'leaf'), grant('command', nil, manager)
+  } }
+}
 local function add(name, deps, state)
   names[#names + 1] = name
   metadata[name] = { dependency = deps or {} }
@@ -34,23 +54,31 @@ metadata.consumer.shared_script = { '@base/init.lua', '@base/init.lua' }
 metadata.ox_target.description = { '' }
 metadata.ptech_nexory_resource_manager.description = { 'ptech_nexory_resource_manager' }
 metadata.qbx_carwash.description = { 'Paid vehicle washes' }
+states[permissionResource] = 'started'
 
-function GetCurrentResourceName() return 'ptech_nexory_resource_manager' end
+function GetCurrentResourceName() return currentResource end
 function GetNumResources() return #names end
 function GetResourceByFindIndex(i) return names[i + 1] end
 function GetResourceState(n) return states[n] or 'missing' end
 function GetNumResourceMetadata(n, k) return #(metadata[n][k] or {}) end
 function GetResourceMetadata(n, k, i) return (metadata[n][k] or {})[i + 1] end
-function GetResourcePath(n) return 'D:\\test\\resources\\[folder]\\' .. n end
+function GetResourcePath(n)
+  local group = '[folder]'
+  if n == 'leaf' or n == 'left' then group = '[ptech]\\[pokit]\\[test]' end
+  if n == 'right' then group = '[ptech]\\[pokit-extra]' end
+  return 'D:\\test\\resources\\' .. group .. '\\' .. n
+end
 function GetConvar(name, default)
   if name == 'ptech_rm_fixed_startup' then return 'qbx_core ox_target ptech_robelle_core' end
   return default
 end
 function GetGameTimer() return time end
-function LoadResourceFile(_, path)
+function LoadResourceFile(resource, path)
+  if resource == permissionResource and path == 'roles.json' then return policyFile end
   if path == 'startup.json' then return stored end
   if path == 'startup.defaults.json' then return fallback end
   if path == 'descriptions.json' then return descriptionFile end
+  if path == 'map-locations.json' then return mapFile end
 end
 function SaveResourceFile(_, path, contents)
   if path == 'descriptions.json' then descriptionFile = contents end
@@ -73,6 +101,16 @@ json = {
     return 'mock:' .. #encoded
   end,
   decode = function(raw)
+    if raw == 'map rescan' then
+      return { foundMap = true, locations = { { x = 300, y = 400, z = 50, kind = 'interior', label = 'New hall' } } }
+    end
+    if raw == 'map scan' then
+      return { foundMap = true, locations = { { x = 100, y = 200, z = 30, kind = 'interior', label = 'Hall' } } }
+    end
+    if raw == 'map overrides' then
+      return { base = { { x = 110, y = 120, z = 20, label = 'Entrance' } } }
+    end
+    if raw == 'roles fixture' then return { version = 1, roles = roles } end
     if raw == 'description seed' then
       return {
         ox_lib = '共通ライブラリ。', ox_target = '照準操作。', qbx_carwash = '洗車場。',
@@ -104,9 +142,22 @@ json = {
 function RegisterNetEvent(name, fn) handlers[name] = fn end
 function TriggerClientEvent(_, _, _, reply) last = reply end
 function IsPlayerAceAllowed(_, ace) return not denied[ace] end
-function RegisterCommand() end
+function GetPlayerIdentifiers() return identifiers end
+function RegisterCommand(name, handler) handlers[name] = handler end
 function AddEventHandler() end
-function exports() end
+exports = setmetatable({ [permissionResource] = {}, [manager] = {
+  ScanMapLocations = function(_, name, refresh)
+    if name ~= 'base' then return nil end
+    if refresh then mapRechecked = name end
+    return mapRechecked and 'map rescan' or 'map scan'
+  end
+} }, {
+  __call = function(_, name, handler)
+    if currentResource == permissionResource then
+      exports[permissionResource][name] = function(_, ...) return handler(...) end
+    end
+  end
+})
 function StartResource(n)
   calls[#calls + 1] = '+' .. n
   if failed == n then return false end
@@ -120,8 +171,24 @@ function StopResource(n)
 end
 
 assert(loadfile('client.lua'))
-assert(loadfile('fxmanifest.lua'))
+local function manifestMetadata(path)
+  local metadata = {}
+  local directives = setmetatable({}, { __index = function(_, key)
+    return function(value) metadata[key] = value end
+  end })
+  assert(loadfile(path, 't', directives))()
+  return metadata
+end
+local managerManifest = manifestMetadata('fxmanifest.lua')
+local permissionsManifest = manifestMetadata('../ptech_nexory_permissions/fxmanifest.lua')
+-- FiveM does not send server-only resources to clients, which also check dependencies.
+assert(permissionsManifest.server_only == 'yes')
+assert(managerManifest.dependency ~= permissionResource)
+for _, name in ipairs(managerManifest.dependencies or {}) do assert(name ~= permissionResource) end
 dofile('commands.lua')
+currentResource = permissionResource
+dofile('../ptech_nexory_permissions/server.lua')
+currentResource = manager
 function GetRegisteredCommands()
   return {
     { name = 'resource_manager', resource = 'ptech_nexory_resource_manager', arity = -1 },
@@ -132,7 +199,7 @@ function GetRegisteredCommands()
     { name = 'not a command', resource = 'base', arity = -1 }
   }
 end
-for _, file in ipairs({ 'startup', 'config', 'graph', 'descriptions', 'commands', 'main' }) do
+for _, file in ipairs({ 'startup', 'config', 'graph', 'descriptions', 'maps', 'commands', 'main' }) do
   dofile('server/' .. file .. '.lua')
 end
 assert(OmniteStartup.get('ptech_nexory_chat').autoStart)
@@ -169,6 +236,32 @@ assert(listed.qbx_carwash.description == '洗車場。')
 assert(listed.base.description == nil)
 local info = send('details', nil, nil, nil, { name = 'ox_lib' })
 assert(info.ok and info.data.description == '共通ライブラリ。' and info.data.canEditDescription)
+assert(not info.data.map)
+local function mapRequest(action, operation, id)
+  return send(action, nil, nil, nil, { name = 'base', operation = operation, point = id, x = 9999 })
+end
+local map = mapRequest('details').data.map
+assert(#map.locations == 1 and map.locations[1].label == 'Hall' and not map.running)
+local point = map.locations[1].id
+assert(mapRequest('mapAction', 'mark', point).data.x == 100)
+assert(not mapRequest('mapAction', 'teleport', point).ok)
+assert(not mapRequest('mapAction', 'mark', 'unknown').ok)
+states.base = 'started'
+denied['command.tp'] = true
+assert(not mapRequest('details').data.map.canTeleport)
+assert(not mapRequest('mapAction', 'teleport', point).ok)
+assert(mapRequest('mapAction', 'mark', point).ok)
+denied['command.tp'] = nil
+assert(mapRequest('mapAction', 'teleport', point).data.z == 30)
+local reloaded = send('details', nil, nil, nil, { name = 'base', refresh = true })
+assert(reloaded.ok and reloaded.data.map.locations[1].x == 300 and mapRechecked == 'base')
+assert(not mapRequest('mapAction', 'mark', point).ok)
+point = reloaded.data.map.locations[1].id
+mapFile = 'map overrides'
+local override = mapRequest('details').data.map.locations[1]
+assert(override.label == 'Entrance' and override.kind == 'registered' and override.x == 110)
+assert(not mapRequest('mapAction', 'teleport', point).ok)
+mapFile, states.base = nil, 'stopped'
 local editedDescription = { name = 'ox_lib', expectedDescription = '共通ライブラリ。', description = '修正した共通ライブラリの説明。' }
 denied['ptech.resourcemanager.configure'] = true
 assert(not send('descriptionSave', nil, nil, nil, editedDescription).ok)
@@ -340,4 +433,60 @@ denied['command.resource_manager'] = nil
 denied['ptech.resourcemanager.operate'] = true
 assert(not authorize('resource_manager', 'server').ok)
 denied['ptech.resourcemanager.operate'] = nil
-print('PASS: graph, settings, boot, ACE, confirmations, external edits, JSON writeback and command authorization')
+
+-- Scoped grants must cover both the selected resources and dependency changes.
+denied[permissionPrefix .. 'operate'], denied[permissionPrefix .. 'configure'] = true, true
+identifiers = { 'license:SCOPED' }
+local scopedListing = send('list').data
+assert(not scopedListing.canRefresh)
+for _, row in ipairs(scopedListing.resources) do
+  if row.name == 'leaf' then
+    assert(row.permissions.start and row.permissions.restart and row.permissions.startup and not row.permissions.stop)
+  elseif row.name == 'right' or row.name == 'base' then
+    assert(not row.permissions.start and not row.permissions.restart and not row.permissions.startup)
+  end
+end
+assert(not send('refresh').ok)
+assert(not send('configGet', nil, nil, nil, { name = 'leaf' }).ok)
+assert(not setting('require', { 'leaf' }).ok)
+local savedConfig = stored
+assert(not setting('enable', { 'leaf' }).ok and stored == savedConfig)
+calls = {}
+states.base, states.left, states.right, states.leaf, states.idle = 'stopped', 'stopped', 'stopped', 'stopped', 'stopped'
+assert(not run('start', { 'leaf' }).ok)
+order('')
+states.base, states.left, states.right = 'started', 'started', 'started'
+assert(run('start', { 'leaf' }).ok)
+order('+leaf')
+assert(not run('stop', { 'leaf' }).ok)
+states.idle = 'started'
+assert(not run('restart', { 'leaf' }).ok)
+order('')
+states.idle = 'stopped'
+local scopedToken = assert(run('restart', { 'leaf' }).data.token)
+clock = 1100
+assert(not run('restart', { 'leaf' }, scopedToken).ok)
+order('')
+
+clock = 1000
+local access = exports[permissionResource]
+assert(access:IsAllowed(4, permissionPrefix .. 'restart', 'leaf'))
+assert(not access:IsAllowed(4, permissionPrefix .. 'restart'))
+assert(not access:IsAllowed(0, permissionPrefix .. 'view'))
+local commands = send('commands', nil, nil, nil, { name = manager, all = true }).data
+assert(commands.commandAccess[manager] and not commands.commandAccess.base)
+for _, entry in ipairs(commands.entries) do
+  if entry.resource == 'base' then assert(not entry.allowed) end
+end
+assert(authorize('resource_manager', 'server').ok)
+policyFile = 'invalid policy'
+handlers.ptech_permissions_reload(0)
+assert(access:IsAllowed(4, permissionPrefix .. 'restart', 'leaf'))
+policyFile, roles.scoped = 'roles fixture', nil
+handlers.ptech_permissions_reload(4)
+assert(access:IsAllowed(4, permissionPrefix .. 'restart', 'leaf'))
+handlers.ptech_permissions_reload(0)
+assert(not access:IsAllowed(4, permissionPrefix .. 'restart', 'leaf'))
+states[permissionResource] = 'stopped'
+assert(not send('list').ok)
+print('PASS: graph, settings, boot, ACE, scoped permissions, confirmations, external edits and command authorization')

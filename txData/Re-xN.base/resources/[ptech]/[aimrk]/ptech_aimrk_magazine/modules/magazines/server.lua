@@ -78,9 +78,11 @@ return function(Inventory, Items, GetLocks)
     end
 
     local saved = magazine.metadata
-    local weapon = saved.weapon and Items(saved.weapon)
-    local variant = magazine.name == Magazines.item and Magazines.standard or magazine.name
-    if not saved.weapon then
+    local definition = Items(magazine.name).magazine
+    local weaponName = definition and definition.weapon or saved.weapon
+    local weapon = weaponName and Items(weaponName)
+    local variant = definition and definition.variant or magazine.name
+    if not weaponName then
       local _, held = getWeapon(inventory, inventory.weapon)
       weapon = held
     end
@@ -128,7 +130,7 @@ return function(Inventory, Items, GetLocks)
     end
     local updated = Magazines.spare(weapon, variant, filled, ammoType, Items)
     updated.pockitEquipment = saved.pockitEquipment
-    changes[destination] = entry(Magazines.itemName(variant), updated)
+    changes[destination] = entry(Magazines.itemName(weapon.name, variant), updated)
     return { changes = changes, magazine = magazine, from = rounds, target = filled, capacity = capacity }
   end
 
@@ -248,7 +250,7 @@ return function(Inventory, Items, GetLocks)
     updated.pockitMagazine.cursorEquipped = equipment ~= nil
     returned.pockitEquipment = equipment and spare.metadata.pockitEquipment or nil
     changes[weaponSlot] = entry(weapon.name, updated)
-    changes[spare.slot] = entry(Magazines.itemName(returned.variant), returned)
+    changes[spare.slot] = entry(Magazines.itemName(weapon.name, returned.variant), returned)
     if metadata.specialAmmo == spare.metadata.specialAmmo then
       overflow, spareOverflow = overflow + spareOverflow, 0
     end
@@ -262,30 +264,40 @@ return function(Inventory, Items, GetLocks)
     local equipment = StorageEquipmentRules
     if not equipment then return end
     local ammoRows = equipment.ammoRows(inventory.items, inventory.owner)
+    local horizontal, horizontalIndex
     for index, slot in ipairs(equipment.slots) do
-      if slot.orientation == 'vertical' and equipment.available(slot.id, ammoRows) then
+      if slot.kind == 'magazine' and equipment.available(slot.id, ammoRows) then
         local spare = equipment.find(inventory.owner, inventory.items, slot.id)
         if Magazines.canSwap(spare, weaponName) and not spare.metadata.specialAmmo and not (excluded and excluded[spare.slot]) then
-          return spare, index
+          if slot.orientation == 'vertical' then return spare, index end
+          if not horizontal and slot.orientation == 'horizontal' then horizontal, horizontalIndex = spare, index end
         end
       end
     end
+    return horizontal, horizontalIndex
   end
 
   function Magazines.swapAkimbo(inventory, hands)
     local changes = {}
-    for _, hand in ipairs(hands) do
+    local first, second = hands[1], hands[2]
+    if Magazines.rounds(second.entry.metadata.ammo) < Magazines.rounds(first.entry.metadata.ammo) then
+      first, second = second, first
+    end
+    for _, hand in ipairs({ first, second }) do
       local equipped, weapon = hand.entry, hand.item
       local variant = Magazines.installedVariant(weapon.name, equipped.metadata)
       if Magazines.capacity(weapon.name, variant) and (equipped.metadata.durability or 0) > 0 then
         local spare, cursor = Magazines.findAkimboSpare(inventory, weapon.name, changes)
         if spare and not stageSwap(inventory, changes, equipped.slot, weapon, equipped.metadata,
-            spare, Magazines.rounds(equipped.metadata.ammo), cursor, StorageEquipmentRules) then return end
+            spare, Magazines.rounds(equipped.metadata.ammo), cursor, StorageEquipmentRules) then
+          return nil, nil, 'storage'
+        end
       end
     end
-    if not next(changes) then return end
+    if not next(changes) then return nil, nil, 'no_spare' end
     local locks <close> = lockSlots(inventory, changes)
-    if not locks or not commitChanges(inventory, changes) then return end
+    if not locks then return nil, nil, 'busy' end
+    if not commitChanges(inventory, changes) then return nil, nil, 'storage' end
     return inventory.items[hands[1].entry.slot], inventory.items[hands[2].entry.slot]
   end
 

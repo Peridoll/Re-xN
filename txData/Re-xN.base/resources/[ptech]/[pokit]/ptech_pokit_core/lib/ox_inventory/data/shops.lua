@@ -1,4 +1,4 @@
-return {
+local shops = {
 	General = {
 		name = 'Shop',
 		blip = {
@@ -78,7 +78,6 @@ return {
 			id = 110, colour = 69, scale = 0.8
 		}, inventory = {
 			{ name = 'ammo-9', price = 5, },
-			{ name = 'pockit_magazine', price = 100 },
 			{ name = 'WEAPON_KNIFE', price = 200 },
 			{ name = 'WEAPON_BAT', price = 100 },
 			{ name = 'WEAPON_PISTOL', price = 1000, metadata = { registered = true }, license = 'weapon' }
@@ -113,7 +112,6 @@ return {
 		}, inventory = {
 			{ name = 'ammo-9', price = 5, },
 			{ name = 'ammo-rifle', price = 5, },
-			{ name = 'pockit_magazine', price = 100 },
 			{ name = 'WEAPON_FLASHLIGHT', price = 200 },
 			{ name = 'WEAPON_NIGHTSTICK', price = 100 },
 			{ name = 'WEAPON_PISTOL', price = 500, metadata = { registered = true, serial = 'POL' }, license = 'weapon' },
@@ -169,3 +167,14 @@ return {
 		}
 	}
 }
+
+if PockitMagazines then
+	for _, shop in ipairs({ shops.Ammunation, shops.PoliceArmoury }) do
+		table.insert(shop.inventory, 2, {
+			name = PockitMagazines.itemName('WEAPON_PISTOL', PockitMagazines.standard),
+			price = 100,
+		})
+	end
+end
+
+return shops

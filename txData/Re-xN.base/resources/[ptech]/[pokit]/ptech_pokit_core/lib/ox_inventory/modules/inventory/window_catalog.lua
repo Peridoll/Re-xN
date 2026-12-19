@@ -64,7 +64,7 @@ return function(Items)
       return names[key]
     end
     for name, item in pairs(Items()) do
-      if name == item.name then
+      if name == item.name and not (PockitMagazines and PockitMagazines.isLegacyClip(name)) then
         local origin = InventoryItemOrigins[name:lower()] or 'ox_inventory'
         if not grouping[origin] then
           local config = origin == 'ox_inventory' and base or InventoryItemCatalogs[origin] or {}

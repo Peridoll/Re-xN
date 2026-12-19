@@ -1,11 +1,11 @@
-local config = require 'pockit.magazines.config'
-local Magazines = { item = 'pockit_magazine', standard = 'standard', lowGradeCapacity = 18 }
+local definitions = require 'pockit.magazines.config'
+local config = definitions.profiles
+local Magazines = { standard = 'standard' }
 local variants = {}
 
-for _, capacities in pairs(config) do
-  for variant in pairs(capacities) do
-    if variant ~= Magazines.standard and variant ~= 'special' and variant ~= 'specialGroup' then variants[variant] = true end
-  end
+for _, item in pairs(definitions.items) do
+  local variant = item.magazine.variant
+  if variant ~= Magazines.standard then variants[variant] = true end
 end
 
 Magazines.ammoTypes = {
@@ -36,12 +36,21 @@ function Magazines.allowsSpecial(weapon, variant, ammoType)
   return variant == Magazines.standard and group and group[ammoType] == true
 end
 
-function Magazines.itemName(variant)
-  return variant == Magazines.standard and Magazines.item or variant
+function Magazines.itemName(weaponName, variant)
+  local profile = config[weaponName]
+  return profile and profile.items[variant]
 end
 
 function Magazines.isMagazine(name)
-  return name == Magazines.item or variants[name] == true
+  return definitions.items[name] ~= nil or variants[name] == true
+end
+
+function Magazines.legacyItem(name, metadata)
+  local weapon = metadata.weapon
+  if name == 'pockit_magazine' or name == 'at_clip_extended_pistol' and metadata.variant == Magazines.standard then
+    return Magazines.itemName(weapon or 'WEAPON_APPISTOL', Magazines.standard)
+  end
+  if weapon and variants[name] and metadata.variant == name then return Magazines.itemName(weapon, name) end
 end
 
 function Magazines.selection(entry)
@@ -66,7 +75,9 @@ end
 function Magazines.canSwap(entry, weaponName)
   if not entry or not Magazines.isMagazine(entry.name) or entry.count ~= 1 then return false end
   local metadata = entry.metadata
-  if type(metadata) ~= 'table' or metadata.weapon ~= weaponName or Magazines.itemName(metadata.variant) ~= entry.name then return false end
+  if type(metadata) ~= 'table' or metadata.weapon ~= weaponName then return false end
+  if Magazines.itemName(weaponName, metadata.variant) ~= entry.name and
+      not (metadata.variant == entry.name and variants[entry.name]) then return false end
   local capacity = Magazines.capacity(weaponName, metadata.variant, metadata.specialAmmo)
   local rounds = Magazines.rounds(metadata.ammo)
   return type(capacity) == 'number' and rounds > 0 and (rounds <= capacity or metadata.variant == Magazines.standard)
@@ -84,9 +95,8 @@ function Magazines.capacity(weaponName, variant, specialAmmo)
   local capacities = config[weaponName]
   if not capacities or variant ~= Magazines.standard and not variants[variant] then return end
   local capacity = capacities[variant]
-  if variant == Magazines.standard then capacity = math.min(capacity, Magazines.lowGradeCapacity) end
   if capacity and type(specialAmmo) == 'string' and capacities.special then
-    if specialAmmo:lower() == 'tracer' then return math.min(capacities.standard, Magazines.lowGradeCapacity) end
+    if specialAmmo:lower() == 'tracer' then return capacities.standard end
     return variant == Magazines.standard and math.min(capacity, capacities.special) or capacities.special
   end
   return capacity
@@ -127,16 +137,18 @@ function Magazines.isLegacyClip(name)
   return variants[name] == true
 end
 
-function Magazines.spareWeight(item, metadata, items)
-  if not Magazines.isMagazine(item.name) or not metadata.weapon then return 0 end
-  local weapon = items(metadata.weapon)
+function Magazines.spareWeight(item, metadata, items, count)
+  if not Magazines.isMagazine(item.name) then return 0 end
+  local clip = item.magazine and items(item.magazine.variant)
+  local weaponName = item.magazine and item.magazine.weapon or metadata.weapon
+  local weapon = weaponName and items(weaponName)
   local ammo = weapon and weapon.ammoname and items(weapon.ammoname)
-  local variant = Magazines.isLegacyClip(metadata.variant) and items(metadata.variant)
-  return (variant and variant.name ~= item.name and variant.weight or 0) + (ammo and ammo.weight or 0) * Magazines.rounds(metadata.ammo)
+  return (clip and clip.weight * count or 0) + (ammo and ammo.weight or 0) * Magazines.rounds(metadata.ammo)
 end
 
 function Magazines.installedVariant(weaponName, metadata)
-  if metadata.pockitMagazine then return metadata.pockitMagazine.variant end
+  local current = metadata.pockitMagazine
+  if type(current) == 'table' and Magazines.itemName(weaponName, current.variant) then return current.variant end
   local capacities = config[weaponName]
   if capacities then
     for _, component in ipairs(metadata.components or {}) do
@@ -147,41 +159,56 @@ function Magazines.installedVariant(weaponName, metadata)
 end
 
 function Magazines.migrate(weapon, metadata)
-  local capacities = config[weapon.name]
+  if not config[weapon.name] then return false end
+  local variant = Magazines.installedVariant(weapon.name, metadata)
+  local item = Magazines.itemName(weapon.name, variant)
   local magazine = metadata.pockitMagazine
-  if not capacities or type(magazine) ~= 'table' then return false end
+  if type(magazine) ~= 'table' then
+    metadata.pockitMagazine = { variant = variant, item = item, revision = 0 }
+    return true
+  end
   local revision = Magazines.rounds(magazine.revision)
-  if magazine.revision == revision then return false end
+  if magazine.revision == revision and magazine.variant == variant and magazine.item == item then return false end
+  magazine.variant = variant
+  magazine.item = item
   magazine.revision = revision
   return true
 end
 
 function Magazines.spare(weapon, variant, ammo, specialAmmo, items)
   local capacity = Magazines.capacity(weapon.name, variant, specialAmmo)
-  local variantLabel = '低級'
-  if variant ~= Magazines.standard then
-    variantLabel = variant:find('at_clip_drum_', 1, true) and 'ドラム' or '拡張'
-  end
   return {
     weapon = weapon.name,
     variant = variant,
     ammo = ammo,
     specialAmmo = specialAmmo,
-    label = ('%s / %sマガジン'):format(weapon.label, variantLabel),
     description = ('残弾 %d / %d　弾薬 %s%s'):format(ammo, capacity, items(weapon.ammoname).label,
       specialAmmo and (' / ' .. (Magazines.ammoLabel(specialAmmo) or specialAmmo)) or ''),
   }
 end
 
-function Magazines.refreshLowGradeDescription(metadata, items)
-  local weapon = metadata.weapon and items(metadata.weapon)
-  if not weapon or not weapon.ammoname or not items(weapon.ammoname) or
-      not Magazines.capacity(weapon.name, Magazines.standard, metadata.specialAmmo) then return false end
-  if metadata.description and (type(metadata.description) ~= 'string' or metadata.description:find('残弾 ', 1, true) ~= 1) then return false end
-  local description = Magazines.spare(weapon, Magazines.standard, Magazines.rounds(metadata.ammo), metadata.specialAmmo, items).description
-  if metadata.description == description then return false end
-  metadata.description = description
-  return true
+function Magazines.refreshItem(item, metadata, items)
+  local magazine = item.magazine
+  local weapon = items(magazine.weapon)
+  local rounds = Magazines.rounds(metadata.ammo)
+  local changed = metadata.weapon ~= magazine.weapon or metadata.variant ~= magazine.variant or metadata.ammo ~= rounds
+  metadata.weapon, metadata.variant, metadata.ammo = magazine.weapon, magazine.variant, rounds
+  local label = metadata.label
+  if label == 'マガジン' or label == '低級マガジン' or weapon and
+      (label == weapon.label .. ' / マガジン' or label == weapon.label .. ' / 低級マガジン' or
+       label == weapon.label .. ' / 拡張マガジン' or label == weapon.label .. ' / ドラムマガジン') then
+    metadata.label = nil
+    changed = true
+  end
+  local description = metadata.description
+  if weapon and weapon.ammoname and items(weapon.ammoname) and
+      (description == nil or type(description) == 'string' and
+        (description:find('残弾 ', 1, true) == 1 or description:find('最大', 1, true) == 1)) then
+    local nextDescription = Magazines.spare(weapon, magazine.variant, rounds, metadata.specialAmmo, items).description
+    metadata.description = nextDescription
+    changed = changed or description ~= nextDescription
+  end
+  return changed
 end
 
 function Magazines.swap(weapon, metadata, spare, rounds, items)
@@ -201,7 +228,10 @@ function Magazines.swap(weapon, metadata, spare, rounds, items)
     updated.components[#updated.components + 1] = spare.variant
   end
 
-  updated.pockitMagazine = { variant = spare.variant, revision = Magazines.rounds(installed.revision) + 1 }
+  updated.pockitMagazine = {
+    variant = spare.variant, item = Magazines.itemName(weapon.name, spare.variant),
+    revision = Magazines.rounds(installed.revision) + 1,
+  }
   updated.ammo = math.min(spare.ammo, Magazines.capacity(weapon.name, spare.variant, spare.specialAmmo))
   updated.specialAmmo = spare.specialAmmo
   return updated, returned, rounds, rounds - kept, spare.ammo - updated.ammo

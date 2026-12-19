@@ -72,7 +72,8 @@
     "npwd_qbx_garages": {"autoStart":true,"required":false,"skipNext":false,"locked":false},
     "npwd_qbx_mail": {"autoStart":true,"required":false,"skipNext":false,"locked":false},
     "qbx_npwd": {"autoStart":true,"required":false,"skipNext":false,"locked":false},
-    "npwd": {"autoStart":true,"required":false,"skipNext":false,"locked":false}
+    "npwd": {"autoStart":true,"required":false,"skipNext":false,"locked":false},
+    "ptech_nexory_phone": {"autoStart":true,"required":false,"skipNext":false,"locked":false}
   },
   "order": [
     "ptech_nexory_chat",
@@ -146,6 +147,7 @@
     "npwd_qbx_garages",
     "npwd_qbx_mail",
     "qbx_npwd",
-    "npwd"
+    "npwd",
+    "ptech_nexory_phone"
   ]
 }

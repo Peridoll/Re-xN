@@ -51,7 +51,7 @@ async function fixture(page) {
         ] : [];
         return respond({ ok: true, data });
       }
-      if (action === 'commandRun') return respond({ ok: true, data: true });
+      if (action === 'commandRun' || action === 'mapAction') return respond({ ok: true, data: true });
       if (action === 'details' || action === 'descriptionSave') {
         const resource = resources.find(entry => entry.name === args.name);
         if (action === 'descriptionSave') {
@@ -62,7 +62,14 @@ async function fixture(page) {
           resource.description = args.description;
         }
         return respond({ ok: true, data: {
-          name: args.name, description: resource.description || '', canEditDescription: window.fixture.canConfigure
+          name: args.name, description: resource.description || '', canEditDescription: window.fixture.canConfigure,
+          map: args.name === 'ptech_demo' ? {
+            canTeleport: true, running: resource.state === 'started',
+            locations: window.fixture.demoPoints || [
+              { id: 'lobby', x: 10, y: 20.25, z: 30, kind: 'interior', label: 'Lobby' },
+              { id: 'annex', x: 40, y: 50, z: 60, kind: 'interior', label: 'Annex' }
+            ]
+          } : undefined
         } });
       }
       const row = resources.find(entry => entry.name === args?.names?.[0]);
@@ -96,7 +103,13 @@ async function fixture(page) {
         row.autoStart = args.operation === 'enable';
         row.skipNext = false;
       }
-      return respond({ ok: true, data: window.fixture });
+      const { canOperate, canConfigure, startupRevision } = window.fixture;
+      const listed = resources.map(resource => ({
+        ...resource, permissions: resource.permissions || {
+          start: canOperate, stop: canOperate, restart: canOperate, startup: canConfigure
+        }
+      }));
+      return respond({ ok: true, data: { resources: listed, canRefresh: canOperate, startupRevision } });
     };
   });
 }
@@ -332,14 +345,14 @@ async function test(browser) {
   await page.evaluate(() => { window.fixture.resources[0].description = 'JSONの外部編集。'; });
   await detail.getByRole('textbox').fill('競合する説明。');
   await detail.getByRole('button', { name: '保存' }).click();
-  await detail.getByRole('button', { name: '再読込' }).click();
+  await detail.getByRole('button', { name: '再読込', exact: true }).click();
   await detail.getByText('JSONの外部編集。').waitFor();
   assert(await detail.isVisible());
 
   await search.fill('pokit grid');
   assert.equal(await rows.count(), 1);
   const grid = named('ptech_pokit_grid');
-  const startupMenu = page.getByRole('menu', { name: '次回起動の設定' });
+  const startupMenu = page.getByRole('menu', { name: 'リソースの操作' });
   const stamp = detail.locator('.startup-stamp');
   const startupOn = detail.getByRole('img', { name: '自動起動ON', exact: true });
   const enableStartup = startupMenu.getByRole('menuitem', { name: '次回から起動' });
@@ -509,6 +522,14 @@ async function test(browser) {
   await page.getByRole('button', { name: '更新' }).click();
   await page.waitForFunction(() => document.querySelector('#status').textContent === '一覧を更新しました。');
   assert.equal(await page.evaluate(() => window.calls.filter(call => call.action !== 'startupStatus').at(-1).action), 'list');
+  await page.evaluate(() => {
+    window.fixture.resources.find(row => row.name === 'ptech_pokit_grid').permissions = { restart: true };
+  });
+  await refresh.click();
+  await grid.getByRole('button', { name: 'Ptech Pokit Grid の詳細を開く' }).click();
+  await page.waitForFunction(() => document.querySelector('#detail-actions .restart-button:not(:disabled)'));
+  assert(await detail.getByRole('button', { name: 'Ptech Pokit Grid を再起動' }).isEnabled());
+  assert(await detail.getByRole('button', { name: 'Ptech Pokit Grid を停止' }).isDisabled());
   await page.evaluate(() => window.postMessage({
     action: 'ptechThemeChanged',
     variables: {
@@ -596,7 +617,76 @@ async function test(browser) {
   console.log('PASS: folder tree, history, breadcrumbs, global search, resource operations, shortcuts and theme');
 }
 
+async function testResourceViewsAndMaps(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(5000);
+  await fixture(page);
+  await page.goto(pathToFileURL(path.resolve(__dirname, '../web/index.html')).href);
+  await page.evaluate(() => window.openManager());
+  const search = page.getByRole('searchbox');
+  const row = page.locator('[data-resource="ptech_demo"]');
+  const detail = page.locator('#resource-detail');
+  await search.fill('ptech_demo');
+  await row.click();
+  await detail.getByText('10.00, 20.25, 30.00').waitFor();
+  await page.evaluate(() => {
+    window.fixture.resources.find(resource => resource.name === 'ptech_demo').description = '入口のメモを更新した。';
+    window.fixture.demoPoints = [
+      { id: 'lobby', x: 15, y: 20.25, z: 30, kind: 'interior', label: 'Lobby' },
+      { id: 'annex', x: 40, y: 50, z: 60, kind: 'interior', label: 'Annex' }
+    ];
+    window.calls.length = 0;
+  });
+  await detail.getByRole('button', { name: 'このリソースの説明と座標を再読込' }).click();
+  await detail.getByText('15.00, 20.25, 30.00').waitFor();
+  await detail.getByText('入口のメモを更新した。').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.calls.filter(call => call.action !== 'startupStatus')),
+    [{ action: 'details', args: { name: 'ptech_demo', refresh: true } }]);
+  await detail.getByRole('button', { name: 'Annex を地図にマーク' }).click();
+  await detail.getByText('地図にマークを付けました。').waitFor();
+  await detail.getByRole('button', { name: 'Lobby へテレポート' }).click();
+  await page.locator('main').waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.calls.filter(call => call.action === 'mapAction').map(call => call.args)),
+    [{ name: 'ptech_demo', point: 'annex', operation: 'mark' }, { name: 'ptech_demo', point: 'lobby', operation: 'teleport' }]);
+  await page.evaluate(() => {
+    window.fixture.resources.find(resource => resource.name === 'ptech_demo').state = 'stopped';
+    window.openManager();
+  });
+  await detail.getByRole('button', { name: 'Lobby へテレポート' }).waitFor();
+  assert(await detail.getByRole('button', { name: 'Lobby へテレポート' }).isDisabled());
+
+  const menu = page.getByRole('menu', { name: 'リソースの操作' });
+  await row.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: '表示名を編集' }).click();
+  const rename = page.getByRole('dialog', { name: 'リソースの表示名' });
+  await rename.getByRole('textbox').fill('街の案内所');
+  await rename.getByRole('button', { name: '保存' }).click();
+  await detail.getByRole('heading', { name: '街の案内所' }).waitFor();
+  assert(await detail.locator('#detail-original').isVisible());
+  assert.equal(await row.locator('.original-name').textContent(), 'ptech_demo');
+  await search.fill('街の案内所');
+  await row.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: '非表示にする' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.reload();
+  await page.evaluate(() => window.openManager());
+  await search.fill('ptech_demo');
+  await page.locator('[data-resource="ptech_demo_child"]').waitFor();
+  assert.equal(await row.count(), 0);
+  await page.getByRole('button', { name: '非表示一覧' }).click();
+  const hidden = page.getByRole('dialog', { name: '非表示のリソース' });
+  await hidden.getByRole('button', { name: '街の案内所 を再表示' }).click();
+  await hidden.getByText('非表示にしたリソースはありません。').waitFor();
+  await hidden.getByRole('button', { name: '閉じる' }).click();
+  await row.getByRole('button', { name: '街の案内所 の詳細を開く' }).waitFor();
+  await page.close();
+  console.log('PASS: map points, marking, teleport, resource name and hidden-list persistence');
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: process.env.RM_BROWSER || 'chrome', headless: true });
-  try { await test(browser); } finally { await browser.close(); }
+  try {
+    await test(browser);
+    await testResourceViewsAndMaps(browser);
+  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

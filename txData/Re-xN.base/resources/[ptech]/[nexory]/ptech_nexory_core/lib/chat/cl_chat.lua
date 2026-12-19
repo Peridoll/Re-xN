@@ -3,14 +3,22 @@ local isRDR = not TerraingridActivate and true or false
 local chatInputActive = false
 local chatInputActivating = false
 local chatLoaded = false
+local pagerSuggestions = {}
 local currentResourceName = GetCurrentResourceName()
 local chatOverride = 'ptech_nexory_chat'
 local ownerKey = 'nexory:chatProvider'
 local owner = GlobalState[ownerKey]
-local extensionStarted = GetResourceState(chatOverride) == 'started'
+local function openCommandPager(control)
+  if owner ~= chatOverride or GetResourceState(chatOverride) ~= 'started' then return false end
 
-local function extensionReady()
-  return owner == chatOverride and extensionStarted
+  local suggestions = {}
+  for _, suggestion in pairs(pagerSuggestions) do
+    suggestions[#suggestions + 1] = suggestion
+  end
+  local ok, opened = pcall(function()
+    return exports[chatOverride]:OpenCommandPager(control, suggestions)
+  end)
+  return ok and opened == true
 end
 
 local function closeChatInput()
@@ -21,33 +29,10 @@ local function closeChatInput()
   SendNUIMessage({ type = 'ON_NEXORY_CHAT_CLOSE' })
 end
 
-local function syncChatMode()
-  if not chatLoaded then return end
-  SendNUIMessage({ type = 'ON_NEXORY_CHAT_MODE', commandOnly = owner == chatOverride })
-  if extensionReady() then TriggerEvent(currentResourceName .. ':chatReady') end
-end
-
-local function inputAvailable()
-  return owner == 'chat' or extensionReady()
-end
-
 AddStateBagChangeHandler(ownerKey, 'global', function(_, _, selected)
   if owner == selected then return end
   if owner == 'chat' then closeChatInput() end
   owner = selected
-  syncChatMode()
-end)
-
-exports('SetChatCompletion', function(kind, values)
-  if GetInvokingResource() ~= chatOverride or not chatLoaded or not extensionReady() then return false end
-  if kind == 'players' then
-    SendNUIMessage({ type = 'ON_PTECH_GIVEITEM_TARGETS', players = values })
-  elseif kind == 'items' then
-    SendNUIMessage({ type = 'ON_PTECH_GIVEITEM_ITEMS', items = values })
-  else
-    return false
-  end
-  return true
 end)
 
 RegisterNetEvent('chatMessage')
@@ -111,14 +96,27 @@ PTechChatExport('addMessage', function(_, message) return addMessage(message) en
 AddEventHandler('chat:addMessage', addMessage)
 
 -- addSuggestion
+local function publishSuggestions(suggestions)
+  for _, entry in ipairs(suggestions) do
+    if type(entry) == 'table' and type(entry.name) == 'string' then
+      local name = entry.name:lower()
+      local prior = pagerSuggestions[name]
+      pagerSuggestions[name] = {
+        name = entry.name,
+        help = type(entry.help) == 'string' and entry.help ~= '' and entry.help or (prior and prior.help),
+        params = entry.params or (prior and prior.params)
+      }
+    end
+  end
+  TriggerEvent(currentResourceName .. ':chatSuggestions', { type = 'ON_SUGGESTION_ADD', suggestion = suggestions })
+end
+
 local addSuggestion = function(name, help, params)
+  local suggestion = { name = name, help = help, params = params }
+  publishSuggestions({ suggestion })
   SendNUIMessage({
     type = 'ON_SUGGESTION_ADD',
-    suggestion = {
-      name = name,
-      help = help,
-      params = params or nil
-    }
+    suggestion = suggestion
   })
 end
 
@@ -126,6 +124,8 @@ PTechChatExport('addSuggestion', function(_, ...) return addSuggestion(...) end)
 AddEventHandler('chat:addSuggestion', addSuggestion)
 
 AddEventHandler('chat:addSuggestions', function(suggestions)
+  if type(suggestions) ~= 'table' then return end
+  publishSuggestions(suggestions)
   SendNUIMessage({
     type = 'ON_SUGGESTION_ADD',
     suggestion = suggestions
@@ -133,6 +133,9 @@ AddEventHandler('chat:addSuggestions', function(suggestions)
 end)
 
 AddEventHandler('chat:removeSuggestion', function(name)
+  if type(name) ~= 'string' then return end
+  pagerSuggestions[name:lower()] = nil
+  TriggerEvent(currentResourceName .. ':chatSuggestions', { type = 'ON_SUGGESTION_REMOVE', name = name })
   SendNUIMessage({
     type = 'ON_SUGGESTION_REMOVE',
     name = name
@@ -170,7 +173,8 @@ AddEventHandler('chat:clear', function(name)
 end)
 
 RegisterNuiCallback('chatResult', function(data, cb)
-  if not chatInputActive or type(data) ~= 'table' or (not data.canceled and type(data.message) ~= 'string') then
+  if owner ~= 'chat' or not chatInputActive or type(data) ~= 'table'
+      or (not data.canceled and type(data.message) ~= 'string') then
     cb({ ok = false })
     return
   end
@@ -179,10 +183,10 @@ RegisterNuiCallback('chatResult', function(data, cb)
   chatInputActivating = false
   SetNuiFocus(false, false)
 
-  if not data.canceled and inputAvailable() then
+  if not data.canceled then
     if data.message:match('^/[%w_.+%-]+%f[%s%z]') then
       ExecuteCommand(data.message:sub(2))
-    elseif owner == 'chat' and data.message:sub(1, 1) ~= '/' then
+    elseif data.message:sub(1, 1) ~= '/' then
       TriggerServerEvent('_chat:messageEntered', GetPlayerName(PlayerId()), { 0, 0x99, 255 }, data.message, data.mode)
     end
   end
@@ -239,10 +243,6 @@ local function refreshThemes()
 end
 
 AddEventHandler('onClientResourceStart', function(resName)
-  if resName == chatOverride then
-    extensionStarted = true
-    if owner == chatOverride then syncChatMode() end
-  end
   Wait(500)
 
   refreshCommands()
@@ -253,13 +253,6 @@ AddEventHandler('onClientResourceStop', function(resName)
   if resName == currentResourceName then
     if chatInputActive then SetNuiFocus(false, false) end
     return
-  end
-  if resName == chatOverride then
-    extensionStarted = false
-    if owner == chatOverride then
-      closeChatInput()
-      syncChatMode()
-    end
   end
   Wait(500)
 
@@ -274,7 +267,6 @@ RegisterNuiCallback('loaded', function(data, cb)
   refreshThemes()
 
   chatLoaded = true
-  syncChatMode()
   addSuggestion('/toggleChat', 'set Chat state', {
     { name = "state", help = "whenactive hidden visible" },
   })
@@ -331,12 +323,11 @@ Citizen.CreateThread(function()
 
     if not chatInputActive then
       if chatLoaded and not IsNuiFocused() and not IsPauseMenuActive() and IsControlPressed(0, input) then
-        if inputAvailable() then
+        if owner == 'chat' then
           chatInputActive = true
           chatInputActivating = true
           SendNUIMessage({ type = 'ON_OPEN' })
-          if extensionReady() then TriggerEvent(currentResourceName .. ':openChat') end
-        elseif IsControlJustPressed(0, input) then
+        elseif IsControlJustPressed(0, input) and not openCommandPager(input) then
           lib.notify({
             title = 'CAUTION',
             description = '機能の読み込み中です...\n数秒後に再実行してください',

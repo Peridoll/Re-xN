@@ -527,7 +527,8 @@ end
 ---@param item table
 ---@param slot table
 function Inventory.SlotWeight(item, slot, ignoreCount)
-	local weight = ignoreCount and item.weight or item.weight * (slot.count or 1)
+	local count = ignoreCount and 1 or slot.count or 1
+	local weight = item.weight * count
 
 	if not slot.metadata then slot.metadata = {} end
 
@@ -556,7 +557,7 @@ function Inventory.SlotWeight(item, slot, ignoreCount)
 	if slot.metadata.weight then
 		weight += ignoreCount and slot.metadata.weight or (slot.metadata.weight * (slot.count or 1))
 	end
-	if PockitMagazines then weight += PockitMagazines.spareWeight(item, slot.metadata, Items) end
+	if PockitMagazines then weight += PockitMagazines.spareWeight(item, slot.metadata, Items, count) end
 
 	return weight
 end

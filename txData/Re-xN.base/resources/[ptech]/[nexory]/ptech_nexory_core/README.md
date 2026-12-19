@@ -4,6 +4,8 @@
 
 - `server.cfg` で `resources_useSystemChat false` を設定し、`ptech_nexory_core` のあとに `chat` を固定起動する。
 - `ptech_nexory_chat` はサーバー起動時の自動起動に対応する。稼働中に `/resource_manager` から起動すると、標準チャットからコマンド専用入力と Tab 補完に切り替わる。専用版への切り替え後に停止すると入力をロックし、専用版を再起動すると入力を再開する。
+- 専用版で `T` を押すと、右下にポケベル型のコマンド入力欄が開く。`Tab` で候補を送り、`Space` で次の引数へ進む。`Enter` で実行し、`Esc` で閉じる。
+- ポケベルの画面と操作は `ptech_nexory_chat` が持つ。変更の反映には ResourceManager で `ptech_nexory_chat` を再起動する。
 - Re:xN は `setr nexory_chat:theme "qbox_chat"` で、従来のチャットに適用されていた Qbox のテーマを指定する。値にはテーマ提供リソースの `chat_theme` 名を使う。未設定なら起動中のテーマをすべて適用する。
 
 | 機能 | リソース名 |

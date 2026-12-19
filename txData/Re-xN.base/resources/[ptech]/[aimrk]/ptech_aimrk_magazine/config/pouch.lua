@@ -1,6 +1,6 @@
 return {
   pokit_magazine_pouch = {
-    label = '低級弾薬ポーチ',
+    label = '弾薬ポーチ',
     description = '弾薬ポーチ枠に装備すると、マガジン2枠と弾薬1枠が追加されます。',
     category = 'apparel',
     weight = 220,

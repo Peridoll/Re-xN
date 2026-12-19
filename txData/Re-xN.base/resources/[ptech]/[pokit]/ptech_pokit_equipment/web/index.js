@@ -68,6 +68,7 @@
   let quickBindings = [];
   let lastSlots;
   let capturingKey;
+  const equippedSlots = new Map();
   const equippedItems = new WeakMap();
 
   function text(tag, className, value) {
@@ -177,7 +178,7 @@
     shape.setAttribute("d", "M3 3h8v7H8l-1 5H4l1-5H3zM13 3h8v7h-2l1 5h-3l-1-5h-3z");
     mark.append(shape);
     button.append(mark);
-    if (key) button.append(text("span", "pockit-equipment-akimbo-key", key));
+    if (key) button.append(text("span", "pockit-equipment-key-badge", key));
     button.addEventListener("click", event => openKeyMenu(event, "akimbo", canDraw));
     button.addEventListener("contextmenu", event => openKeyMenu(event, "akimbo", canDraw));
     return button;
@@ -191,7 +192,8 @@
     const ammoCards = [];
     const nextQuickBindings = [];
     let akimbo;
-    for (const { id, label, kind, key, rightKey, item, combined, bindingId, slot, row, column, canDraw } of slots) {
+    equippedSlots.clear();
+    for (const { id, label, kind, key, item, combined, bindingId, slot, row, column, canDraw, hidden } of slots) {
       if (kind === "akimbo") {
         akimbo = { button: akimboButton(key, canDraw), key };
         continue;
@@ -201,6 +203,8 @@
         nextQuickBindings.push({ id, slot, key });
         continue;
       }
+      if (item) equippedSlots.set(id, item.slot);
+      if (hidden) continue;
       const card = document.createElement("div");
       card.className = "inventory-slot pockit-equipment-slot";
       card.dataset.equipmentSlot = id;
@@ -209,12 +213,7 @@
       if (combined) card.classList.add("pockit-equipment-two-handed");
 
       const heading = text("div", "pockit-equipment-heading", "");
-      if (kind === "hand") {
-        heading.append(text("span", "inventory-slot-number", key ?? "未設定"));
-        if (combined) heading.append(text("span", "inventory-slot-number", rightKey ?? "未設定"));
-      } else if (key) {
-        heading.append(text("span", "inventory-slot-number", key));
-      }
+      if (key) heading.append(text("span", "pockit-equipment-key-badge", key));
       if (row) {
         card.classList.add("pockit-equipment-compact");
         card.title = label;
@@ -293,8 +292,7 @@
       !equipment.classList.contains("pokit-window-inactive"),
     canDrop: (target, kind) => window.pokitEquipment.visible() && target.isConnected && target.dataset.equipmentKind === kind,
     item: target => equippedItems.get(target),
-    hasAssignment: (id, slot) => slotTargets.some(target =>
-      target.dataset.equipmentSlot === id && equippedItems.get(target)?.slot === slot),
+    hasAssignment: (id, slot) => equippedSlots.has(id) && equippedSlots.get(id) === slot,
     assign(target, item, fromId) {
       const previous = equippedItems.get(target);
       return changeSlot("pockitEquipmentSet", {

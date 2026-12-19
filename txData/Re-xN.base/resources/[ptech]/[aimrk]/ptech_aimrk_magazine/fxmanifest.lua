@@ -4,7 +4,7 @@ description 'Aimrk weapon catalogue and standard magazine limits'
 
 pockit_items 'config/weapons.lua'
 pockit_items 'config/pouch.lua'
-pockit_items 'config/items.lua'
+pockit_items 'config/magazines.lua'
 
 files {
   'data/weapons.lua',
